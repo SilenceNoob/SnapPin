@@ -1,0 +1,14 @@
+// 也可以在 SnapPin 的偏好设置中直接启用全局快捷键。两种方式任选一种。
+// 手动配置时只将需要的键位加入现有 binds 块，避免重复绑定。
+// F1 和 F3 会覆盖应用内的同名按键，也可改为 Mod+F1 和 Mod+F3。
+// 如果 snappin 不在 niri 的 PATH 里，请写绝对路径，不要使用 ~。
+// 若希望登录后立即驻留，可在配置顶层启用下一行。
+// spawn-at-startup "snappin" "daemon"
+
+binds {
+    F1 { spawn "snappin" "snip"; }
+    F3 { spawn "snappin" "paste"; }
+    Shift+F3 { spawn "snappin" "toggle"; }
+    Ctrl+Shift+F3 { spawn "snappin" "restore"; }
+    Mod+F3 { spawn "snappin" "hub"; }
+}

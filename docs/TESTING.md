@@ -1,0 +1,89 @@
+# SnapPin 0.3.0 验证记录
+
+2026-12-30，在 CachyOS / Linux x86_64 上使用 Rust 1.97.0、egui 0.38.1、niri 26.04 和 Sway 1.12。源代码中的测试用例可以单独复现。构建、运行、安装方式见 [README](../README.md)。
+
+## 测试边界
+
+- **真实用户会话**　`doctor` 检查输出、协议和 EGL，确认支持 Layer Shell v5、wlr-screencopy v3、viewporter、xdg-output v3、两种 data control、text-input-v3 和快捷键抑制协议。未发现 `xx_hotkey_manager_v1`。中文字体可用，最大纹理边长 32768。`shortcuts-check` 只读核对已启用的键位与启动程序。没有读取真实桌面像素、剪贴板或向真实桌面注入输入。没有安装、改键位或更改自启动。
+- **隔离桌面**　在临时运行目录用 Sway headless 创建虚拟输出，部分用例再嵌套启动 niri。使用 Mesa 软件渲染。每个测试有自己的 HOME、Wayland 套接字、剪贴板、设置和保存目录。托盘测试单独启动私有 D-Bus。屏幕内容由测试图片和测试应用构成。用虚拟鼠标及 wtype 驱动操作，用 grim 独立读取合成器画面，再与 PNG、剪贴板和钉图像素对照。
+- **仍需实机体验的部分**　实际多显示器间的硬件刷新与色彩一致性、专有显卡驱动、真实输入法候选框和桌面面板的托盘布局。文件选择实测使用 Zenity 回退，系统 Portal 对话框由桌面服务决定。未通过真实设备验证硬件热插拔。不能用软件渲染的测试耗时推算物理机帧率。
+
+## 结果
+
+29 项单元测试覆盖坐标与跨屏裁剪、单像素微调、标注和透明像素、颜色解析、8 / 10 位缓冲区、旋转、钉图缩放与找回、历史容量、单实例、无损读写、快捷键录入与冲突、KDL 引用和文件归属等。0.3.0 的四项新增检查如下。
+
+- 深浅主题的文字、次要说明、线条图标和开关都检查对比度。主操作文字至少 7∶1，次要文字至少 4.5∶1。
+- 三张内置图标逐像素检查红、绿、蓝三通道相等，确认背景透明、主体可见。
+- 首页只显示属于当前程序且没有冲突的已启用快捷键，丢弃未保存的草稿不会改变首页提示。
+- 快速重启时，旧进程可能先移除套接字再释放锁。模拟这个时间差，确认新进程能接管会话。修复后将发布构建的整套单元测试重复运行 32 次，全部通过。
+
+18 项桌面集成测试在发布构建上全部通过。它们默认标为 ignored，发布验证单独启用并按顺序执行。测试文件为 `tests/wayland.rs`。
+
+| 实测用例 | 检查内容 |
+| --- | --- |
+| `mixed_dpi_and_negative_origin` | 负原点双屏，125% 和 100% 下的框选分别输出 500 × 300、300 × 210。跨屏输出 500 × 500 |
+| `workstation_three_outputs` | 复现初次调研时的屏幕尺寸与密度。3840 × 2160 在 125%，3440 × 1440 和 2560 × 1440 在 100%。全选得到 11340 × 2160，逐个检查接缝与高度差处的 alpha |
+| `rotated_output_and_layout_change` | 普通、90°、180°、270° 以及对应四种镜像画面均与 grim 逐像素一致。采集中修改输出缩放后可重新截图与取消 |
+| `small_display_uses_matching_hit_regions` | 480 × 360 上缩放后的控制台、两行工具条、按钮命中和导出尺寸 |
+| `niri_capture_clipboard_and_pins` | 从控制台框选、复制、再次钉图、移动、缩放、隐藏显示、排除自身浮层、取色、文字与色卡、撤销重做、取消保留剪贴板 |
+| `niri_smart_window_selection` | 单击浮动窗口，648 × 510 区域逐像素一致 |
+| `niri_global_hotkeys` | 从偏好设置进入，录入 Print 提示冲突。验证取消和重复点击不会写入。以图片查看器为前台，验证 F7 截图和 F8 打开控制台。更新为 F9、停用、保留外部编辑及原始备份，验证每次热重载 |
+| `niri_global_hotkey_presets` | 录入 Ctrl+Alt+A，实测推荐方案截图与钉图，再切换 F1 / F3 方案，检查旧钉图保留、全局隐藏以及第二次截图与钉图的像素 |
+| `niri_global_hotkey_validation` | 指向临时自定义主配置，尝试应用 KDL 合法但 niri 无法接受的内容，再在确认前制造键位冲突，检查文件和备份均未改变 |
+| `niri_home_shortcuts_after_restart` | 录入 Super+Shift+S 和 F3 后重启，核对[深色](images/control-custom.png)及[浅色](images/control-custom-light.png)首页键位。用两个全局按键截图和钉图，将剪贴板和钉图逐像素与原区域对照 |
+| `niri_monochrome_themes` | 检查深浅控制台、偏好设置、帮助与快捷键页的中性色及主操作图标可见性，切换到浅色后实测放大镜、工具栏和钉图菜单 |
+| `niri_pin_transforms_edit_and_passthrough` | 文件钉图、旋转翻转、透明度、穿透与解锁、拖动、编辑后应用、复制、隐藏和找回 |
+| `niri_annotate_behind_toolbar` | 全屏时按住空格隐藏工具条，和未标注原图逐像素一致。工具条覆盖处可画实心遮挡并正常导出 |
+| `niri_input_method_preedit_and_commit` | 私有会话的测试输入法发送预编辑和中文提交事件，结果与粘贴相同文字的 PNG 逐像素一致 |
+| `niri_local_file_dialogs` | 打开带空格的路径、更换并重置保存目录、导出、取消文件选择返回控制台 |
+| `save_failure_retains_editable_selection` | 用同名普通文件阻止输出目录创建，检查原文件未被覆盖，可以继续撤销、重试复制。中文标注提交保存后立即退出仍可读回完整图片 |
+| `tray_on_private_bus` | 校验 StatusNotifierItem 菜单、主操作打开控制台、次操作从剪贴板钉色卡 |
+| `niri_walkthrough` | 实操两个序号、中文标注、箭头、椭圆、调色板、多张钉图和主题切换。对照未遮挡钉图像素和剪贴板 |
+
+## 从源码复现
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
+niri validate -c "$PWD/assets/niri.kdl"
+desktop-file-validate assets/snappin.desktop
+bash -n scripts/install.sh
+bash -n scripts/package.sh
+```
+
+集成测试另需 Sway 及 swaymsg、niri、Mesa 软件渲染、grim、imv-wayland、wtype、wl-clipboard、rsvg-convert、zenity、dbus-daemon、gdbus、timeout 和中文字体。请在普通用户下运行。三屏样例需要额外内存，串行执行可避免为每个测试并发启动合成器。
+
+```sh
+cargo test --release --locked --test wayland -- --ignored --test-threads=1
+```
+
+全局快捷键测试把原始键码发给外层私有 Sway，内层 niri 通过 winit 收到按键，经过 niri 的全局绑定处理后才到达应用。所有配置改动限于临时目录。另用 0.1.0 驻留进程复测两套预设，确认新版设置关闭后旧进程和已有钉图仍可用。若保留了该版本，可以下列命令复现。
+
+```sh
+SNAPPIN_TEST_LEGACY=/absolute/path/to/v0.1.0/snappin cargo test --release --locked --test wayland niri_global_hotkey_presets -- --ignored
+```
+
+只重新生成 README 中的界面预览时，可在项目根目录执行以下命令。输出为合成器实拍画面的裁切，输入图为 `tests/landscape.svg`。
+
+```sh
+mkdir -p target/previews
+SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test wayland niri_walkthrough -- --ignored
+SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test wayland niri_monochrome_themes -- --ignored
+SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test wayland niri_home_shortcuts_after_restart -- --ignored
+```
+
+### 重新生成图标
+
+仓库已有透明背景的 PNG，正常编译和运行无需安装 Blender。更改标志或两枚银色图标时，可在源码目录使用 librsvg 和 Blender 5.3 重新生成。
+
+```sh
+rsvg-convert -w 144 -h 144 assets/snappin.svg -o assets/tray.png
+blender -b --factory-startup --python-exit-code 1 -P scripts/render-icons.py -- assets
+cargo test --locked --bin snappin ui::theme::tests
+```
+
+### 打包与安装验证
+
+运行 `scripts/package.sh` 后，在 `dist` 中校验 SHA-256 并将发行包解压到临时目录。对比包内二进制与构建产物，检查 `--version` 和 `doctor`。以临时 HOME 或自定义 `--prefix` 试装，校验菜单入口、图标、二进制和配置示例，并检查预览不写入、重复安装拒绝覆盖、显式更新可成功。安装脚本不负责启动进程或启用快捷键。

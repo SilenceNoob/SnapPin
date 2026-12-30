@@ -1,0 +1,31 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=SnapPin
+GenericName=Screenshot and pin
+GenericName[zh_CN]=截图与钉图
+Comment=Capture a region, annotate it and pin it above your desktop
+Comment[zh_CN]=框选屏幕、添加标注，将图片钉在桌面上
+Exec=snappin hub
+Icon=snappin
+Terminal=false
+StartupNotify=false
+Categories=Graphics;
+Keywords=screenshot;capture;pin;clipboard;
+Keywords[zh_CN]=截图;截屏;钉图;贴图;剪贴板;标注;
+Actions=Snip;Paste;Shortcuts;
+
+[Desktop Action Snip]
+Name=Capture region
+Name[zh_CN]=截取屏幕
+Exec=snappin snip
+
+[Desktop Action Paste]
+Name=Pin clipboard
+Name[zh_CN]=钉住剪贴板
+Exec=snappin paste
+
+[Desktop Action Shortcuts]
+Name=Global shortcuts
+Name[zh_CN]=全局快捷键
+Exec=snappin shortcuts

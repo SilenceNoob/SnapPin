@@ -1,0 +1,47 @@
+[package]
+name = "snappin"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Screenshot, annotate and pin images on a Wayland desktop"
+publish = false
+
+[dependencies]
+ab_glyph = "0.2.33"
+anyhow = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "6"
+egui = { version = "0.38.1", features = ["default_fonts"] }
+egui_glow = "0.38.1"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+khronos-egl = { version = "6", features = ["static"] }
+kdl = "4.7.1"
+ksni = { version = "0.3.7", default-features = false, features = ["blocking", "async-io"] }
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
+rustix = { version = "1.1", features = ["event", "fs", "process"] }
+smithay-client-toolkit = { version = "0.21.1", features = ["system"] }
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-egl = "0.32"
+wayland-protocols = { version = "0.32", features = ["client", "unstable", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+wl-clipboard-rs = "0.9.5"
+xkbcommon = "0.8"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"

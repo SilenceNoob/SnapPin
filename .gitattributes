@@ -1,0 +1,15 @@
+# Use LF for source files and executable scripts on every platform.
+* text=auto eol=lf
+
+*.rs      text diff=rust
+*.sh      text diff=bash
+*.py      text diff=python
+*.md      text diff=markdown
+*.toml    text
+Cargo.lock text
+*.desktop text
+*.kdl     text
+*.svg     text
+
+# Keep icons and screenshot previews byte-for-byte intact.
+*.png binary !eol

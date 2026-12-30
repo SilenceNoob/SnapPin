@@ -1,0 +1,27 @@
+# Cargo build output and SnapPin release packages. Keep Cargo.lock tracked.
+/target/
+/dist/
+*.rs.bk
+*.profraw
+*.profdata
+
+# Python tooling for the icon renderer
+__pycache__/
+*.pyc
+.ruff_cache/
+/.venv/
+
+# Local configuration and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# Editor and desktop files
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

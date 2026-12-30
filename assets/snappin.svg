@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="0.55" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".43" stop-color="#c0c0c0"/>
+      <stop offset=".73" stop-color="#eee"/>
+      <stop offset="1" stop-color="#8c8c8c"/>
+    </linearGradient>
+    <linearGradient id="silver" x1=".17" y1="0" x2=".74" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".46" stop-color="#ececec"/>
+      <stop offset="1" stop-color="#c5c5c5"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#303030"/>
+      <stop offset="1" stop-color="#080808"/>
+    </linearGradient>
+    <path id="frame" d="M49 30h-7a12 12 0 0 0-12 12v7 M79 30h7a12 12 0 0 1 12 12v7 M30 79v7a12 12 0 0 0 12 12h7 M98 79v7a12 12 0 0 1-12 12h-7" fill="none" stroke-linecap="round" stroke-width="9"/>
+    <path id="pin" d="M74 38a16 16 0 1 1-6.4 30.66L44.8 89a4 4 0 0 1-5.65-5.66L59.4 60.55A16 16 0 0 1 74 38Z"/>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="32" fill="url(#edge)" stroke="#000" stroke-opacity=".18"/>
+  <rect x="6" y="6" width="116" height="114" rx="30" fill="url(#silver)" stroke="#fff" stroke-opacity=".75"/>
+  <g transform="translate(0,1.4)" opacity=".72">
+    <use href="#frame" stroke="#fff"/>
+    <use href="#pin" fill="#fff"/>
+  </g>
+  <use href="#frame" stroke="url(#ink)"/>
+  <use href="#pin" fill="url(#ink)"/>
+</svg>
