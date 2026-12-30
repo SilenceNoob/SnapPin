@@ -1,5 +1,5 @@
 //! Immediate-mode egui UI. Widgets register their logical hit regions in
-//! painting order; the same geometry also defines Wayland input regions.
+//! painting order. Native windows and Wayland use the same input regions.
 mod capture;
 mod hub;
 mod icons;
@@ -20,6 +20,16 @@ use icons::{Icon, icon};
 use theme::Theme;
 
 const WHITE: C = C::WHITE;
+
+// This applies to built-in actions only. Never rewrite a user-defined global
+// binding, where Control and Command have distinct meanings.
+fn local_hint(label: &str) -> std::borrow::Cow<'_, str> {
+    #[cfg(target_os = "macos")]
+    if label.contains("Ctrl") {
+        return label.replace("Ctrl", "Cmd").into();
+    }
+    label.into()
+}
 
 // The hub and the tray use the same rasterization of assets/snappin.svg.
 pub(crate) fn app_icon() -> image::RgbaImage {
@@ -198,7 +208,7 @@ impl View<'_> {
         };
         icon(&self.p, ic, r.center(), size, fg);
         if over && !hint.is_empty() && action != Action::Block {
-            self.tip = Some((r, hint.into()))
+            self.tip = Some((r, local_hint(hint).into_owned()))
         }
     }
 

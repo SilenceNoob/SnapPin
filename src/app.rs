@@ -344,7 +344,7 @@ impl App {
             .chain(self.shortcuts.deadline())
             .min()
     }
-    fn notify(&mut self, msg: impl Into<String>, error: bool) {
+    pub(crate) fn notify(&mut self, msg: impl Into<String>, error: bool) {
         self.toast = Some(Toast {
             message: msg.into(),
             error,
@@ -516,7 +516,7 @@ impl App {
         self.last_click = None;
     }
 
-    fn cancel_editor(&mut self) {
+    pub(crate) fn cancel_editor(&mut self) {
         if let Some(e) = self.editor.take() {
             self.style = e.style
         }

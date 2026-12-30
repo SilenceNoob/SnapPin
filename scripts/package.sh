@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-[[ $(uname -s) == Linux ]] || { echo '当前仅支持 Linux / Wayland' >&2; exit 1; }
+[[ $(uname -s) == Linux ]] || { echo '此脚本只打包 Linux 版。Windows 和 macOS 请使用 scripts/package-desktop.py。' >&2; exit 1; }
 target_dir=${CARGO_TARGET_DIR:-target}
 cargo build --release --locked --target-dir "$target_dir"
 binary=$target_dir/release/snappin
@@ -13,7 +13,7 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name"/{assets,scripts}
 install -m 755 "$binary" "$stage/$name/snappin"
 install -m 755 scripts/install.sh "$stage/$name/scripts/"
-install -m 644 assets/{snappin.desktop,snappin.svg,niri.kdl} "$stage/$name/assets/"
+install -m 644 assets/{snappin.desktop,snappin.svg,niri.kdl,FONT-LICENSE.txt} "$stage/$name/assets/"
 install -m 644 README.md "$stage/$name/"
 cp -R docs "$stage/$name/"
 tar -C "$stage" --owner=0 --group=0 -czf "$stage/$name.tar.gz" "$name"

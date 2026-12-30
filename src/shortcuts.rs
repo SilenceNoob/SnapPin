@@ -1,4 +1,4 @@
-//! User-facing global shortcuts. A draft never reaches niri until the
+//! User-facing global shortcuts. A draft never reaches the desktop until the
 //! user reviews the exact changes and clicks the confirmation button.
 use std::{
     collections::BTreeMap,
@@ -19,10 +19,19 @@ pub const LABELS: [&str; COUNT] = [
     "解除鼠标穿透",
 ];
 
-/// Normalized niri chord. The only constructor accepts a fixed vocabulary.
+/// Normalized chord. The only constructor accepts a fixed vocabulary.
 /// This is also the vocabulary used when scanning existing bindings.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Chord(String);
+
+pub fn display_key(key: &str) -> std::borrow::Cow<'_, str> {
+    #[cfg(windows)]
+    return key.replace("Super+", "Win+").into();
+    #[cfg(target_os = "macos")]
+    return key.replace("Super+", "Cmd+").replace("Alt+", "Opt+").into();
+    #[cfg(target_os = "linux")]
+    key.into()
+}
 
 impl Chord {
     pub fn parse(s: &str) -> Result<Self> {
@@ -32,8 +41,12 @@ impl Chord {
         for word in parts {
             let index = match word.to_ascii_lowercase().as_str() {
                 "super" | "win" | "mod4" => 0,
+                #[cfg(target_os = "macos")]
+                "cmd" | "command" => 0,
                 "ctrl" | "control" => 1,
                 "alt" | "mod1" => 2,
+                #[cfg(target_os = "macos")]
+                "opt" | "option" => 2,
                 "shift" => 3,
                 _ => anyhow::bail!("不支持的修饰键"),
             };
@@ -88,6 +101,9 @@ impl Chord {
     }
     pub fn name(&self) -> &str {
         &self.0
+    }
+    pub fn display(&self) -> std::borrow::Cow<'_, str> {
+        display_key(&self.0)
     }
 }
 
@@ -339,8 +355,14 @@ impl Shortcuts {
                 self.message = previous.map(|op| {
                     (
                         match op {
-                            Review::Enable => "已启用 · niri 将自动重载快捷键",
-                            Review::Update => "已更新 · niri 将自动重载快捷键",
+                            Review::Enable if cfg!(target_os = "linux") => {
+                                "已启用 · niri 将自动重载快捷键"
+                            }
+                            Review::Update if cfg!(target_os = "linux") => {
+                                "已更新 · niri 将自动重载快捷键"
+                            }
+                            Review::Enable => "已启用 · SnapPin 运行时生效",
+                            Review::Update => "已更新 · 新快捷键已生效",
                             Review::Disable => "已停用 · 已移除 SnapPin 的全局绑定",
                         }
                         .to_owned(),

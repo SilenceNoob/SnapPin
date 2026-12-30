@@ -10,6 +10,12 @@ Cargo.lock text
 *.desktop text
 *.kdl     text
 *.svg     text
+*.manifest text
+*.plist   text
+*.ps1     text eol=crlf
 
 # Keep icons and screenshot previews byte-for-byte intact.
 *.png binary !eol
+*.ico binary !eol
+*.icns binary !eol
+*.otf binary !eol

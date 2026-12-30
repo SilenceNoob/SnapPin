@@ -30,7 +30,7 @@
 | 剪贴板 | 本机公告 ext / wlr data control，用 [wl-clipboard-rs](https://docs.rs/wl-clipboard-rs/latest/wl_clipboard_rs/) 在用户触发时读取。应用保持运行以持续提供已复制的内容。 |
 | 窗口区域 | [niri WindowLayout](https://docs.rs/niri-ipc/26.4.0/niri_ipc/struct.WindowLayout.html) 提供视图中的平铺位置、窗口偏移与窗口大小。按活动工作区和输出裁切，仅反序列化位置和状态字段。缺少位置时退回手动框选或选屏。可见屏幕截图不能恢复被遮挡的原窗口像素。 |
 | 中文输入、文件与托盘 | 用 [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3) 向输入法报告插入点，区分预编辑和上屏。用 [FileChooser Portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) 选择图片与保存目录。用 [ksni](https://docs.rs/ksni/latest/ksni/) 发布 [StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest-single/)，没有托盘的环境仍可用命令唤起。 |
-| 兼容其他桌面 | [Screenshot Portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) 可提供 URI，选择器和授权由桌面管理，无法保证静默冻结多屏。缺少 Layer Shell 时可改用普通图片窗并明确提示置顶限制。Windows 计划另接系统截图、窗口和热键 API，复用 Rust 文档、交互、egui 绘制与导出。 |
+| 兼容其他桌面 | [Screenshot Portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) 可提供 URI，选择器和授权由桌面管理，无法保证静默冻结多屏。缺少 Layer Shell 时可改用普通图片窗并明确提示置顶限制。Windows 和 macOS 的原生后端见第 6 节。 |
 
 ### 0.2.0 全局快捷键的实现选择
 
@@ -60,7 +60,7 @@
 | M2 截图闭环 | 框选、放大镜、键鼠微调、工具栏、标注、复制与保存 | 反向拖动、不同缩放、取消、空选区、贴边、撤销和像素精确性有实测。复制和导出的 PNG 不出现 UI |
 | M3 钉图闭环 | 多图、剪贴板、历史、编辑、显示变换、穿透恢复 | 可以跨应用对照，点击图外仍能操作下层。复制后可再次贴图，重复命令不出现第二个实例 |
 | M4 交付 | 可执行文件、安装和快捷键示例、中文使用说明、测试结果 | fmt、clippy、测试、release 构建、KDL 校验。用独立 Wayland 会话做鼠标键盘端到端操作，检查截图、透明区域、剪贴板以及隐藏恢复，列出未验证项 |
-| M5 后续 | Windows 与其他 Linux 桌面、会话持久化等 | 逐个后端跑同一像素样例和交互用例，实际测试后再声明平台兼容性 |
+| M5 跨平台 | Windows x64 与 macOS Universal | 可生成原生安装包。逐个后端检查像素样例、交互用例并记录实机验证边界 |
 
 验收优先级是图片与剪贴板内容正确、随时可取消和恢复、快捷操作顺畅，然后才是额外工具。性能数据只报告已测环境。隔离会话的通过结果与用户三屏物理机的实际验证分开记录。
 
@@ -70,9 +70,24 @@ M0 至 M4 已落实到代码、项目内 Linux 成品、可选安装脚本和[�
 
 0.3.0 将深浅外观统一到黑白银色阶。主操作使用预先渲染的银色取景框和图钉，其余操作使用单色线条图标。控制台和托盘共用同一标志。工具选择采用明暗反转，错误和危险操作保留红色提示。只有界面使用主题色，截图、色卡和标注像素沿用原有处理路径。首页从已启用的配置中读取截图和钉图快捷键。
 
-后续按平台分别验收，优先推进 Windows。
+## 6. 0.4.0 的 Windows 与 macOS 实现
 
-1. **分离宿主接口**　当前 `desktop`、`editor`、`markup`、`pins` 管理几何、操作历史和图片，`ui` 只生成 egui 绘制及操作区域。迁移前将 Unix 套接字、字体发现、保存目录打开方式和 Linux 宿主分别隔离。为新宿主定义输出枚举、帧采集、浮层定位与输入区域、剪贴板、热键、单实例转发接口。保留离屏图像测试作为跨平台基准。
-2. **Windows 采集与置顶**　在 Windows 机器上原型验证 [Windows.Graphics.Capture](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) 的显示器采集、授权和边框行为。使用 [Per-Monitor DPI](https://learn.microsoft.com/en-us/windows/win32/hidpi/high-dpi-desktop-application-development-on-windows) 处理混合缩放，测试负原点和动态 DPI 变更。用 [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos) 验证钉图层级与焦点，用 [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) 实现可取消的快捷键注册，报告冲突。平台特性需包含穿透恢复、原生文字输入和透明 PNG 剪贴板互操作。
-3. **其他桌面**　优先验证可复用现有协议的 Wayland 合成器，再单独试验 GNOME 和 KDE 的截图门户、授权流程与窗口置顶能力。能力缺失时显示明确提示。每个桌面需实测快捷唤起、截图、无损导出、钉图置顶与穿透恢复。
-4. **功能扩展**　先增加标注对象选中与移动、可选自动对齐、可选会话恢复。历史落盘需独立开关、保留时长和彻底清除入口。OCR、滚动拼接和 HDR 应各自用独立样例验证识别率、接缝及色彩，不与平台移植绑在一起。
+`src/native/mod.rs` 负责两端共用的 winit 事件循环，`src/platform/` 保留 Wayland 实现。三端共享选区、标注、钉图、历史、egui 界面、设置和 PNG 写入流程。截图前先撤下自身浮层。在后台取得各屏图像后，再核对显示器布局和请求编号，避免取消或切换屏幕后误显示旧截图。
+
+| 能力 | Windows | macOS |
+| --- | --- | --- |
+| 单次采集 | 使用 [BitBlt](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-bitblt) 逐屏获取桌面像素。读取 DWM 可见窗口边界作为候选框，按需叠加光标 | 使用 [SCScreenshotManager](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager) 并发请求各屏，过滤自己的窗口，按屏幕的点数与像素比配置输出。仅在截图时请求录屏授权 |
+| 坐标 | 在 PerMonitorV2 进程内使用物理桌面坐标，用统一的系统 DPI 映射 UI，保留负原点和相邻边界 | 用 Core Graphics 左上原点描述显示器布局，给 AppKit 传窗口位置时转换为左下原点，Retina 像素密度按屏幕单独计算 |
+| 置顶与穿透 | [分层窗口](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features) 接收预乘 BGRA，穿透区域使用透明且不激活的窗口 | 无边框 NSWindow 与 CALayer，使用忽略鼠标事件的图层窗口和跨空间显示选项 |
+| 全局键位 | [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey)，使用通知区域菜单 | Carbon 快捷键注册及菜单栏菜单。内置操作支持 Cmd，自定义全局键位区分 Cmd 与 Control |
+| 单实例 | 每个登录会话与用户配置路径对应一个本地命名管道 | 用户私有临时目录中的 Unix 套接字和目录锁 |
+
+原生后端通过 `src/raster.rs` 将 egui 网格绘制到透明像素缓冲区。先合成有内容的范围，按交互区域分出可点击窗口，余下部分用于阴影、提示和穿透钉图。重叠区域只混合一次。导出使用原始图像和标注，屏幕显示的阴影和透明度不进入导出。高密度多屏场景下 CPU 绘制和窗口更新的实际开销仍需真机测量。
+
+快捷键在主线程注册，剪贴板、保存和配置任务按提交顺序处理。确认改键后先申请所需的新组合，失败时撤销本次申请，保留原有绑定与配置。重新启动时若有其他应用抢占已保存的键位，设置页标出冲突，仍可使用其余键位。安装包与平台测试见[验证记录](TESTING.md)。
+
+## 7. 后续验证方向
+
+- 在 Windows 和 Mac 实机上复查混合缩放、热插拔、全屏与空间切换、输入法和权限提示。尤其要分别检查首次授权、拒绝及重新授权时的体验。
+- 其他 Wayland 桌面优先验证已有协议，再试验 GNOME 和 KDE 的截图门户、授权流程与窗口置顶能力。
+- 标注对象移动、自动对齐、可选会话恢复、OCR、滚动拼接和 HDR 逐项验收。历史落盘需独立开关、保留时长和清除入口。

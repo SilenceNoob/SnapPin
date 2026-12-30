@@ -1,6 +1,14 @@
 # SnapPin
 
-**SnapPin 0.3.0** 是用 Rust 和 egui 为 **niri / Wayland** 制作的截图与钉图工具。支持冻结画面、框选标注、取色、多张置顶钉图和自定义全局快捷键。
+**SnapPin 0.4.0** 是用 Rust 和 egui 制作的桌面截图与钉图工具。支持冻结画面、框选标注、取色、多张置顶钉图和自定义全局快捷键。
+
+| 平台 | 发行包及启动方式 | 当前验证范围 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | 解压 `SnapPin-0.4.0-windows-x86_64.zip`，双击 `SnapPin.exe` | 在 Wine 隔离桌面运行并测试，待 Windows 真机验证 |
+| macOS 14+，Apple 芯片和 Intel | 解压 `SnapPin-0.4.0-macos-universal.zip`，把 `SnapPin.app` 拖到“应用程序”并打开 | 两种架构已编译、链接及核对包内容，待 Mac 实机验证 |
+| Linux / Wayland | 解压 `SnapPin-0.4.0-linux-x86_64.tar.gz`，运行 `./snappin` | niri 和 Sway 隔离桌面测试。程序内全局快捷键设置针对 niri |
+
+Windows 和 macOS 的首次运行、权限和常用键位见 [桌面版快速上手](docs/DESKTOP.md)。Windows 便携版没有 Authenticode 签名。Mac 包使用临时签名，未经 Developer ID 签名和 Apple 公证，系统可能拦截从网络取得的副本。可以按下方构建说明在本机生成。
 
 ![深色控制台，两个主要操作分别使用银色取景框和图钉](docs/images/control.png)
 
@@ -8,19 +16,21 @@
 
 ## 第一次使用
 
-在 niri 会话里，从项目根目录运行下面的命令。若使用解压后的发行包，将 `./target/release/snappin` 换成 `./snappin`。
+Windows 和 Mac 直接打开应用。Mac 仅在发起截图时请求屏幕录制权限，若系统提示需要重新启动，请从菜单栏退出并重新打开 SnapPin。Mac 的应用内复制、保存、钉图等操作可将下文的 Ctrl 替换为 Cmd。全局快捷键按实际设置的组合触发。
+
+在 niri 会话里，从项目根目录运行下面的命令。若使用解压后的 Linux 发行包，将 `./target/release/snappin` 换成 `./snappin`。
 
 ```sh
 ./target/release/snappin doctor
 ./target/release/snappin
 ```
 
-1. 在控制台点 **截取屏幕**，或在控制台有焦点时按 **F1**。拖动鼠标框选。niri 能提供窗口位置时，也可以单击选中窗口所在的屏幕区域。
+1. 在控制台点 **截取屏幕**，或在控制台有焦点时按 **F1**。拖动鼠标框选。系统能提供窗口位置时，也可以单击选中窗口所在的屏幕区域。
 2. 按 **Ctrl+T** 将选区原地钉住。需要分享时按 **Ctrl+C** 复制或 **Ctrl+S** 快速保存。**Esc** 可取消当前操作。
 3. 把图片、色值或文字复制到剪贴板，再点 **剪贴板钉图** 或在控制台按 **F3**。也可以点 **打开图片** 选择本地文件。
 4. 移动鼠标到钉图上可看到操作条。拖动移动，滚轮缩放，按住 Ctrl 滚动调整不透明度。右键查看更多操作。需要键盘操作时先单击钉图。
 
-首次启动的进程持续运行，收起控制台后仍可提供剪贴板内容和钉图。再次执行同一命令会唤回控制台。退出请用控制台右下角电源按钮、托盘菜单或另一个终端里的 `./target/release/snappin quit`。**未配置桌面绑定时，F1 / F3 只在 SnapPin 获得键盘焦点时生效。**
+收起控制台后程序会常驻。使用通知区域、菜单栏、托盘或再次运行 `snappin hub` 可唤回控制台。退出请用控制台右下角电源按钮、托盘菜单或 `snappin quit`。**未配置全局快捷键时，F1 / F3 只在 SnapPin 获得键盘焦点时生效。**
 
 启用全局快捷键后，首页会显示[当前绑定的键位](docs/images/control-custom.png)。将鼠标停在键位上可同时查看控制台内的按键。尚未确认的改动不会出现在首页。
 
@@ -35,7 +45,7 @@
 ![在 niri 中录入全局快捷键的设置页](docs/images/global-shortcuts.png)
 
 1. 选择 **推荐键位** 或 **F1 / F3 方案**，也可以点任意一行右侧的键位，按下自己喜欢的组合。普通字母或数字要搭配 Ctrl、Alt 或 Super。按 Esc 取消，退格或点右侧 × 清除，15 秒未完成会自动取消。
-2. 软件会标出重复的键位和 niri 配置中已占用的按键。按键录入期间仅临时请求桌面暂停快捷键，系统保留键可能仍然生效。全局绑定可能占用其他程序的同名按键，例如 F1 帮助和 F3 查找。
+2. 软件会标出重复的键位。Windows 和 Mac 在注册时由系统确认是否可用。niri 还会检查配置中已占用的按键，录入期间临时请求桌面暂停快捷键。系统保留键可能仍然生效。全局绑定可能占用其他程序的同名按键，例如 F1 帮助和 F3 查找。
 3. 点 **检查并启用**，核对键位、配置文件和启动程序的绝对路径，点 **确认启用**。切换到其他应用后直接按键即可。要修改已启用的键位，点 **检查更改 → 应用更改**。要移除绑定，点 **停用 → 确认停用**。
 
 | 操作 | 推荐键位 | F1 / F3 方案 |
@@ -47,9 +57,12 @@
 | 打开控制台 | Ctrl+Alt+P | Super+F3 |
 | 解除鼠标穿透 | 可自选 | 可自选 |
 
-**默认不启用。** 打开设置、录入、查看确认页和安装均不会更改桌面绑定。确认启用后，niri 会热重载配置，退出 SnapPin 后按键仍能重新启动它。移动程序或卸载前建议先停用。若已移动，用新位置的程序重新启动并在设置中检查、应用新路径。
+**默认不启用。** 打开设置、录入、查看确认页和安装均不会更改桌面绑定。
 
-### 配置改动与故障排查
+- **Windows 和 macOS**　仅在 SnapPin 运行时向系统注册，退出即释放，下次启动自动恢复。只保存按键到应用目录中的 `hotkeys.json`，不设置自启动。更改失败时保留原有设置。Windows 的 Super 对应 Win，Mac 的 Super 和 Alt 分别对应 Cmd 和 Option。部分键盘须配合 fn 才能发送功能键。
+- **niri**　确认后热重载配置，退出 SnapPin 后按键仍能重新启动它。移动程序或卸载前建议先停用。若已移动，用新位置的程序重新启动并在设置中检查、应用新路径。
+
+### niri 配置改动与故障排查
 
 - 本版使用 niri 的 [include 与自动重载](https://niri-wm.github.io/niri/Configuration%3A-Include.html)，在 niri 26.04 实测。主配置默认是 `$XDG_CONFIG_HOME/niri/config.kdl`，通常为 `~/.config/niri/config.kdl`。若用 `niri -c` 指定了其他文件，请在启动 SnapPin 进程时设置相同的 `NIRI_CONFIG` 绝对路径，在确认页检查是否一致。
 - 首次启用前，SnapPin 在主配置同目录保留 `config.kdl.snappin.bak`，已有备份会保留。它创建 `snappin-hotkeys.kdl`，仅在主配置开头增加一行可选引用。后续改键只更新单独的文件。停用会移除这行引用及对应文件，保留备份和你的其他编辑。
@@ -102,21 +115,23 @@
 
 ## 命令与托盘
 
-同一 Wayland 会话只运行一个实例。支持 StatusNotifierItem 的面板会显示托盘图标，主操作打开控制台，次操作从剪贴板钉图。没有托盘也可使用全部命令。表中省略了可执行文件路径。
+再次启动会将命令交给当前用户的已有实例。Windows 通知区域和 macOS 菜单栏图标提供常用操作。支持 StatusNotifierItem 的 Linux 面板会显示托盘图标，主操作打开控制台，次操作从剪贴板钉图。没有托盘也可使用全部命令。
+
+表中省略了路径。Windows PowerShell 中使用 `.\SnapPin.exe`，Mac 使用 `/Applications/SnapPin.app/Contents/MacOS/snappin`，Linux 解压后使用 `./snappin`。
 
 | 命令 | 作用 |
 | --- | --- |
 | `snappin` 或 `snappin hub` | 打开控制台 |
 | `snappin shortcuts` | 打开全局快捷键设置 |
-| `snappin shortcuts-check [组合键…]` | 只读检查当前状态、预设方案和指定键位的冲突 |
+| `snappin shortcuts-check [组合键…]` | 只读检查状态和组合键格式。在 niri 还会检查配置冲突 |
 | `snappin snip` | 直接进入截图 |
 | `snappin paste` | 剪贴板钉图，优先使用图片，支持文字和 `#ABC`、`#AABBCC`、`rgb(10, 20, 30)` 色值 |
 | `snappin pin "/路径/图片.png"` | 在当前屏幕钉住本地图片 |
 | `snappin toggle` | 全部隐藏或全部显示 |
 | `snappin restore` | 找回隐藏、移出屏幕或穿透的钉图 |
 | `snappin unlock` | 只解除穿透 |
-| `snappin daemon` | 启动后等待命令，不弹出控制台。进程仍占用当前终端 |
-| `snappin doctor` | 探测 Wayland 协议、输出数量和 EGL 能力，不抓屏、不读剪贴板 |
+| `snappin daemon` | 启动后等待命令，不弹出控制台 |
+| `snappin doctor` | 只读报告显示器、平台后端与运行条件，不抓屏、不读剪贴板 |
 | `snappin quit` | 等已提交的文件任务结束后退出，释放内存历史与钉图 |
 
 ![浅色快捷键面板](docs/images/shortcuts.png)
@@ -124,14 +139,41 @@
 ## 保存、设置与隐私
 
 - 保存目录默认为系统图片目录下的 `SnapPin`。若未配置系统图片目录，则使用 `~/Pictures/SnapPin`。控制台底部可以打开目录，在“偏好设置”底部可更改或重置路径。PNG 使用带毫秒的文件名，同名时加序号，写入完成后才发布。
-- 设置在做出更改后写入 `$XDG_CONFIG_HOME/snappin/settings.json`，通常为 `~/.config/snappin/settings.json`。新进程启动时可指定 `SNAPPIN_SAVE_DIR` 的绝对路径，偏好设置里选择的目录优先。设置 `SNAPPIN_NO_TRAY=1` 可以禁用托盘。
+- 设置在做出更改后写入 `settings.json`。Windows 使用 `%APPDATA%\snappin`，Mac 使用 `~/Library/Application Support/snappin`，Linux 使用 `$XDG_CONFIG_HOME/snappin`，通常为 `~/.config/snappin`。新进程启动时可指定 `SNAPPIN_SAVE_DIR` 的绝对路径，偏好设置里选择的目录优先。设置 `SNAPPIN_NO_TRAY=1` 可以禁用托盘。
 - 仅在用户触发截图或粘贴时读取对应内容。程序不上传图片、文字或窗口信息。最近截图仅在进程内保留，最多 16 条、合计 192 MiB。关闭历史会清空现有记录。单独保存的文件、已经钉住的图片和系统剪贴板独立管理。
 - 支持 PNG、JPEG、WebP、BMP、GIF 静态帧。单个输入文件最多 128 MiB，单张图最大边长 32768 像素、总计 48 × 1024² 像素。最多 48 张钉图，按每张未压缩 RGBA 大小合计上限 512 MiB。显存、历史、导出时的临时缓冲另计。
 - 退出后，未保存的钉图和会话历史不再保留。系统剪贴板管理器可能另外保存复制内容。没有管理器时，退出可能使刚复制的内容失效。
 
 ## 构建与可选安装
 
-需要 Linux、Rust 1.95 或更新版本、C 编译工具链和 pkg-config。运行需要 libwayland-client、libwayland-egl、libxkbcommon、EGL / OpenGL ES 3 及支持透明浮层的桌面。中文界面需要 `fc-match` 和中文字体。CachyOS / Arch 对应的常用软件包有 `base-devel`、`wayland`、`libxkbcommon`、`libglvnd`、`fontconfig`、`noto-fonts-cjk`，另需与显卡匹配的 EGL 驱动。
+使用 Rust 1.95 或更新版本。依赖已锁定，命令从项目根目录执行。Windows 和 macOS 的打包脚本使用 Python 3.9+ 标准库，产物和 SHA-256 校验文件放在 `dist/`。更新图标或内置中文字体子集时，可在 Linux 开发机上运行 `scripts/desktop-icons.sh` 和 `scripts/subset-font.sh`。普通构建直接使用仓库中的资源，字体许可见 [SIL OFL](assets/FONT-LICENSE.txt)。
+
+### Windows
+
+安装 x64 MSVC Rust 工具链、Visual Studio C++ 构建工具和 Windows SDK。在 PowerShell 中运行以下命令。只需要可执行文件时，前两行即可。
+
+```powershell
+cargo build --release --locked
+.\target\release\snappin.exe
+py -3 scripts/package-desktop.py windows
+```
+
+使用 MinGW-w64 的开发机也可以配置 `x86_64-pc-windows-gnu` 目标、链接器和 `windres`，然后运行 `python3 scripts/package-desktop.py windows-gnu`。
+
+### macOS
+
+本机构建需要 Xcode 命令行工具和 macOS 14 或更新的 SDK。脚本使用 `lipo` 合并两种架构，并使用本机的 `codesign` 做临时签名与验证。两种芯片使用同一个发行包。
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+python3 scripts/package-desktop.py macos
+```
+
+只调试本机架构时，可运行 `MACOSX_DEPLOYMENT_TARGET=14.0 cargo run --release --locked -- hub`。终端进程的屏幕录制权限与应用包的权限可能不同。
+
+### Linux / Wayland
+
+需要 C 编译工具链和 pkg-config。运行需要 libwayland-client、libwayland-egl、libxkbcommon、EGL / OpenGL ES 3 及支持透明浮层的桌面。中文界面需要 `fc-match` 和中文字体。CachyOS / Arch 对应的常用软件包有 `base-devel`、`wayland`、`libxkbcommon`、`libglvnd`、`fontconfig`、`noto-fonts-cjk`，另需与显卡匹配的 EGL 驱动。
 
 - 目标桌面需公告 Layer Shell、wlr-screencopy、viewporter 和 wl_shm。剪贴板功能需 ext 或 wlr data control。niri 窗口识别使用它提供的 IPC，中文输入使用 text-input-v3。
 - 原生文件选择器优先使用 XDG Desktop Portal，缺少服务时可用 Zenity 回退。`xdg-open` 用来打开保存目录。运行截图和钉图本身无需 grim、wl-copy 或 wtype。
@@ -153,4 +195,4 @@ cargo build --release --locked
 
 ## 版本范围
 
-首版目标为 niri / Wayland。已用嵌套 niri 及无显示器 Sway 做集成验证。其他合成器、Windows、macOS 和 X11 暂未作为支持平台。滚动长截图、OCR、HDR 色彩管理、跨重启恢复和独立矢量对象编辑留待后续。具体取舍见 [调研与实施计划](docs/PLAN.md)，测试证据及复现方法见 [验证记录](docs/TESTING.md)。
+Windows、macOS 与 Linux 共用编辑器、钉图管理和界面。Windows 版以系统 DPI 为统一坐标单位，混合缩放屏幕上的界面实际大小可能不一致。受系统保护的内容可能截不到。Linux 尚未适配 X11，其他 Wayland 桌面的兼容性取决于上述协议。滚动长截图、OCR、HDR 色彩管理、跨重启恢复和独立矢量对象编辑留待后续。具体取舍见 [调研与实施计划](docs/PLAN.md)，测试证据及复现方法见 [验证记录](docs/TESTING.md)。

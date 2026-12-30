@@ -317,7 +317,8 @@ impl View<'_> {
             StrokeKind::Inside,
         );
         let global = self.app.shortcuts.active_key(slot);
-        let key = global.unwrap_or(local);
+        let display = crate::shortcuts::display_key(global.unwrap_or(local));
+        let key = display.as_ref();
         let wrapped;
         let (label_key, width, height) = if key.len() > 17
             && let Some(split) = key
@@ -387,7 +388,7 @@ impl View<'_> {
             ),
             (
                 "识别窗口",
-                "在 niri 中单击截取窗口可见区域",
+                "单击截取窗口所在的可见区域",
                 Setting::Smart,
                 settings.smart_select,
             ),
@@ -548,7 +549,7 @@ impl View<'_> {
                     p,
                     a + vec2(x + 258., y),
                     Align2::RIGHT_CENTER,
-                    key,
+                    local_hint(key),
                     14.,
                     t.muted,
                 );
@@ -593,11 +594,11 @@ impl View<'_> {
                 &p,
                 center + vec2(0., 101.),
                 Align2::CENTER_CENTER,
-                if is_pins {
+                local_hint(if is_pins {
                     "截图后按 Ctrl + T，或直接钉住剪贴板内容。"
                 } else {
                     "已完成的截图会保存在本次会话中。"
-                },
+                }),
                 14.,
                 t.muted,
             );

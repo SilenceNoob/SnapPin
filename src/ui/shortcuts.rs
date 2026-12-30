@@ -125,7 +125,7 @@ impl View<'_> {
                 &p,
                 a + vec2(522., 39.),
                 Align2::RIGHT_CENTER,
-                "正在读取 niri 配置",
+                "正在读取配置",
                 13.,
                 t.muted,
             );
@@ -214,7 +214,7 @@ impl View<'_> {
                     round_rect(&p, keybox, 8, t.hover, edge);
                 }
                 if let Some(key) = chord {
-                    self.draw_chord(keybox, key.name(), ink);
+                    self.draw_chord(keybox, &key.display(), ink);
                 } else {
                     text(
                         &p,
@@ -240,7 +240,7 @@ impl View<'_> {
         let (message, error) = if let Some(pair) = &keys.message {
             pair.clone()
         } else if busy {
-            ("正在检查 niri 主配置及其引用文件…".to_owned(), false)
+            ("正在检查快捷键设置…".to_owned(), false)
         } else if keys.recording.is_some() {
             (
                 "按 Esc 取消，退格清除。15 秒后自动结束录入。".to_owned(),
@@ -351,7 +351,7 @@ impl View<'_> {
         let Some(report) = &keys.report else { return };
         let t = self.t;
         let p = self.p.clone();
-        let (title, label, desc): (&str, &str, &str) = match op {
+        let (title, label, _linux_desc): (&str, &str, &str) = match op {
             Review::Enable => (
                 "确认启用全局快捷键",
                 "确认启用",
@@ -367,6 +367,14 @@ impl View<'_> {
                 "确认停用",
                 "移除 SnapPin 的引用和快捷键文件，保留原配置备份。",
             ),
+        };
+        #[cfg(target_os = "linux")]
+        let desc = _linux_desc;
+        #[cfg(not(target_os = "linux"))]
+        let desc = match op {
+            Review::Enable => "向系统注册以下组合键。其他程序可能无法继续使用相同按键。",
+            Review::Update => "先检查新键位，注册失败时保留原有快捷键。",
+            Review::Disable => "立即释放以下按键，下次启动时也不会再注册。",
         };
         bold(
             &p,
@@ -395,7 +403,8 @@ impl View<'_> {
         for (i, (title, key)) in LABELS.iter().zip(&bindings.0).enumerate() {
             let left = grid.min + vec2(15. + (i % 2) as f32 * 277., 21. + (i / 2) as f32 * 37.);
             text(&p, left, Align2::LEFT_CENTER, title, 13., t.muted);
-            let name = key.as_ref().map_or("—", |v| v.name());
+            let display = key.as_ref().map(|v| v.display());
+            let name = display.as_deref().unwrap_or("—");
             let size = (152. / (name.len() as f32 * 0.61)).min(12.5);
             mono(
                 &p,
@@ -406,15 +415,17 @@ impl View<'_> {
                 if key.is_some() { t.text } else { t.muted },
             );
         }
+        #[cfg(target_os = "linux")]
         let child = report.config.with_file_name("snappin-hotkeys.kdl");
-        for (i, (name, path)) in [
+        #[cfg(target_os = "linux")]
+        let paths = [
             ("主配置", &report.config),
             ("按键文件", &child),
             ("启动程序", executable),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        ];
+        #[cfg(not(target_os = "linux"))]
+        let paths = [("按键文件", &report.config), ("当前程序", executable)];
+        for (i, (name, path)) in paths.into_iter().enumerate() {
             let origin = a + vec2(28., 284. + i as f32 * 26.);
             text(&p, origin, Align2::LEFT_CENTER, name, 13., t.muted);
             let r = Rect::from_min_size(origin + vec2(84., -12.), vec2(466., 24.));
@@ -442,8 +453,10 @@ impl View<'_> {
         }
         let note = if op == Review::Disable {
             "停用后仍可使用控制台内的快捷键。"
-        } else {
+        } else if cfg!(target_os = "linux") {
             "niri 将自动重载。退出 SnapPin 后这些按键仍会启动程序。"
+        } else {
+            "快捷键仅在 SnapPin 运行时生效，下次打开时自动恢复。"
         };
         text(
             &p,

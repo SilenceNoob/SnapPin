@@ -291,8 +291,14 @@ impl App {
             }
             Action::OpenFolder => {
                 let dir = self.settings.dir();
+                #[cfg(windows)]
+                let opener = "explorer.exe";
+                #[cfg(target_os = "macos")]
+                let opener = "/usr/bin/open";
+                #[cfg(target_os = "linux")]
+                let opener = "xdg-open";
                 if std::fs::create_dir_all(&dir).is_err()
-                    || std::process::Command::new("xdg-open")
+                    || std::process::Command::new(opener)
                         .arg(dir)
                         .spawn()
                         .map(|mut child| {
@@ -632,6 +638,7 @@ impl App {
             }
             X => PinAction::Pass,
             Delete => PinAction::Remove,
+            Backspace if cfg!(target_os = "macos") => PinAction::Remove,
             _ => return,
         };
         self.pin_action(id, op)

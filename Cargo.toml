@@ -1,9 +1,9 @@
 [package]
 name = "snappin"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.95"
-description = "Screenshot, annotate and pin images on a Wayland desktop"
+description = "Screenshot, annotate and pin images on Windows, macOS and Wayland"
 publish = false
 
 [dependencies]
@@ -12,7 +12,6 @@ anyhow = "1.0"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6"
 egui = { version = "0.38.1", features = ["default_fonts"] }
-egui_glow = "0.38.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -20,6 +19,7 @@ tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+egui_glow = "0.38.1"
 khronos-egl = { version = "6", features = ["static"] }
 kdl = "4.7.1"
 ksni = { version = "0.3.7", default-features = false, features = ["blocking", "async-io"] }
@@ -32,6 +32,43 @@ wayland-protocols = { version = "0.32", features = ["client", "unstable", "stagi
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wl-clipboard-rs = "0.9.5"
 xkbcommon = "0.8"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+arboard = "3.7"
+global-hotkey = "0.11"
+rfd = { version = "0.18.0", default-features = false }
+tray-icon = { version = "0.29", default-features = false }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSScreen", "NSEvent", "NSView", "objc2-quartz-core"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFData", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGImage", "CGContext", "CGColorSpace", "CGBitmapContext", "CGDataProvider", "CGWindow", "CGDisplayConfiguration", "CGDirectDisplay"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSError", "NSGeometry", "NSString"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CATransaction", "objc2-core-foundation"] }
+objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "libc", "SCShareableContent", "SCScreenshotManager", "SCStream", "objc2-core-graphics", "objc2-core-foundation"] }
+
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 wayland-protocols-misc = { version = "0.3.12", features = ["client"] }

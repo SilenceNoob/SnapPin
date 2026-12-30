@@ -1,16 +1,16 @@
 use ab_glyph::{Font, FontArc, FontVec};
 use egui::{Context, FontData, FontDefinitions, FontFamily};
-use std::{fs, process::Command, sync::Arc};
+use std::{fs, sync::Arc};
 
-/// Use the desktop's fontconfig choice, including the face index for TTC
-/// collections. The same CJK face is used by the UI and the PNG renderer.
+/// Use the same installed CJK face for egui and the PNG renderer.
 pub struct Fonts {
     pub latin: FontArc,
     pub cjk: Option<FontArc>,
 }
 
+#[cfg(target_os = "linux")]
 fn system_face(pattern: &str) -> Option<FontData> {
-    let output = Command::new("fc-match")
+    let output = std::process::Command::new("fc-match")
         .args(["-f", "%{file}\n%{index}\n", pattern])
         .output()
         .ok()?;
@@ -26,6 +26,61 @@ fn system_face(pattern: &str) -> Option<FontData> {
     Some(face)
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn system_face(pattern: &str) -> Option<FontData> {
+    let latin = pattern.starts_with("Noto Sans:");
+    let heading = pattern.ends_with("Medium");
+    #[cfg(windows)]
+    let (dir, candidates): (_, &[&str]) = (
+        std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("Fonts"),
+        if latin {
+            &["segoeuib.ttf", "arialbd.ttf"]
+        } else if heading {
+            &["msyhbd.ttc"]
+        } else {
+            &[
+                "msyh.ttc",
+                "msjh.ttc",
+                "simhei.ttf",
+                "simsun.ttc",
+                "NotoSansCJK-Regular.ttc",
+            ]
+        },
+    );
+    #[cfg(target_os = "macos")]
+    let (dir, candidates): (_, &[&str]) = (
+        std::path::PathBuf::from("/System/Library/Fonts"),
+        if latin {
+            &["Supplemental/Arial Bold.ttf"]
+        } else if heading {
+            &["STHeiti Medium.ttc"]
+        } else {
+            &[
+                "PingFang.ttc",
+                "STHeiti Light.ttc",
+                "Supplemental/Songti.ttc",
+            ]
+        },
+    );
+    for path in candidates {
+        let Ok(bytes) = fs::read(dir.join(path)) else {
+            continue;
+        };
+        let mut data = FontData::from_owned(bytes);
+        // TTC collections on Windows and macOS can contain several scripts.
+        for index in 0..32 {
+            let Ok(face) = ab_glyph::FontRef::try_from_slice_and_index(data.bytes(), index) else {
+                break;
+            };
+            if face.glyph_id(if latin { 'A' } else { '图' }).0 != 0 {
+                data.index = index;
+                return Some(data);
+            }
+        }
+    }
+    None
+}
+
 fn as_font(data: &FontData) -> Option<FontArc> {
     FontVec::try_from_vec_and_index(data.bytes().to_vec(), data.index)
         .ok()
@@ -33,13 +88,20 @@ fn as_font(data: &FontData) -> Option<FontArc> {
 }
 
 pub fn cjk_face() -> Option<(FontData, FontArc)> {
-    ["Noto Sans CJK SC:lang=zh-cn", "sans-serif:lang=zh-cn"]
+    let system = ["Noto Sans CJK SC:lang=zh-cn", "sans-serif:lang=zh-cn"]
         .into_iter()
         .filter_map(system_face)
         .find_map(|data| {
             let font = as_font(&data)?;
             (font.glyph_id('图').0 != 0).then_some((data, font))
-        })
+        });
+    #[cfg(any(windows, target_os = "macos"))]
+    let system = system.or_else(|| {
+        let face = FontData::from_static(include_bytes!("../assets/zh-ui.otf"));
+        let font = as_font(&face)?;
+        Some((face, font))
+    });
+    system
 }
 
 impl Fonts {

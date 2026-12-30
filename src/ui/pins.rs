@@ -269,7 +269,7 @@ impl View<'_> {
                 &p,
                 rect.right_center() - vec2(11., 0.),
                 Align2::RIGHT_CENTER,
-                shortcut,
+                local_hint(shortcut),
                 13.,
                 t.muted,
             );

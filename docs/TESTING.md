@@ -1,16 +1,58 @@
-# SnapPin 0.3.0 验证记录
+# SnapPin 0.4.0 验证记录
 
 2026-12-30，在 CachyOS / Linux x86_64 上使用 Rust 1.97.0、egui 0.38.1、niri 26.04 和 Sway 1.12。源代码中的测试用例可以单独复现。构建、运行、安装方式见 [README](../README.md)。
 
-## 测试边界
+## 跨平台验证范围
+
+| 目标 | 已完成 | 还需要的环境 |
+| --- | --- | --- |
+| Linux x86_64 | 31 项单元测试和 18 项隔离桌面集成测试通过 | 物理多显示器、真实桌面面板和输入法 |
+| Windows x64 | GNU、MSVC 两个目标通过静态检查。GNU 发布版在 Wine 11.23 运行，24 项单元测试通过，含单独启用的全局热键冲突测试。另有完整桌面操作测试 | Windows 10 / 11 本机，多屏缩放、系统托盘、中文输入法、系统保留键和受保护窗口 |
+| macOS 14+ | arm64 和 x86_64 的发布程序与单元测试都成功编译、链接。Universal 包已解压核对，可执行权限、架构、最低系统版本、图标及签名摘要均已检查 | 尚未在 Mac 上运行，包括单元测试。仍需实机确认系统签名检查、首次录屏授权、Retina、空间切换和菜单栏操作 |
+
+所有目标均通过 `cargo clippy --all-targets -- -D warnings`。测试运行于 Linux，Wine 无法覆盖所有 Windows 窗口管理行为。Mac 使用临时签名，未用 Developer ID 签名、未提交 Apple 公证。核对签名中的文件摘要只能检查包内数据一致性。
+
+## Windows 桌面测试
+
+`tests/windows-wine.sh` 从 Linux 启动独立 Xvfb、合成器和临时 Wine 用户目录，测试结束后清理。需要 bash、Wine、xvfb-run、xauth、xrandr、xcompmgr、xwininfo、xdotool、xclip、rsvg-convert、ImageMagick 7 和 GNU coreutils。传入已经解压的 EXE 路径即可。
+
+```sh
+tests/windows-wine.sh /path/to/SnapPin.exe
+```
+
+1. 运行 `doctor` 与 `shortcuts-check`，启动控制台。录入 F7，检查确认前无按键文件，确认后退出并重新启动后台进程。
+2. 在记事本上按 F7，框选 586 × 382 像素，标注箭头，原地钉住并保存。检查图片尺寸和红色像素。用第二个命令行实例隐藏、恢复钉图。
+3. 按 X 后点击钉图覆盖的位置，向下层记事本输入文字并复制，验证剪贴板内容。解除穿透后移除钉图，确认保存过的文件仍在。
+4. 从含中文和空格的路径打开 660 × 354 像素的半透明图片，经复制、移除、从剪贴板钉回、保存后逐像素与原图对照。
+
+Windows 上的 `cargo test --release --locked --bin snappin` 默认跳过真正注册按键的测试。在隔离账户下使用 `-- --include-ignored --test-threads=1` 可同时验证热键注册冲突时保留旧键位、不覆盖文件并释放临时注册。
+
+## macOS 构建与待验收项目
+
+在 Linux 构建机上用 macOS 14.5 SDK 的链接接口生成两个 Mach-O，用 `llvm-lipo` 合并，`rcodesign` 生成临时签名。解压后分别检查两个架构的运行依赖来自系统目录、最低部署目标为 14.0，核对可执行文件分页 SHA-256、Info.plist、签名要求、CodeResources、图标和字体许可。没有将 SDK 或交叉工具打入包中。
+
+在 Mac 本机可按以下步骤核验。单元测试包含 Core Graphics 图像的上下方向、通道顺序、透明度，以及 Command 与 Control 不混用等检查。
+
+```sh
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo test --release --locked --bin snappin
+app=/Applications/SnapPin.app
+codesign --verify --strict --verbose=2 "$app"
+lipo -archs "$app/Contents/MacOS/snappin"
+plutil -lint "$app/Contents/Info.plist"
+"$app/Contents/MacOS/snappin" doctor
+```
+
+从 Finder 打开应用，先试本地文件钉图，确认未请求录屏。首次截图先拒绝授权并检查提示，再通过系统设置允许、按提示重启，重复截图、标注和剪贴板操作。还需在 Retina 与外接显示器上核对跨屏选区、缩放、窗口吸附、穿透及解除、菜单栏唤回和切换全屏空间。单击应用内快捷键设置后确认自定义键位，测试其他应用前台触发、退出释放与重新启动恢复。
+
+## Linux 测试边界
 
 - **真实用户会话**　`doctor` 检查输出、协议和 EGL，确认支持 Layer Shell v5、wlr-screencopy v3、viewporter、xdg-output v3、两种 data control、text-input-v3 和快捷键抑制协议。未发现 `xx_hotkey_manager_v1`。中文字体可用，最大纹理边长 32768。`shortcuts-check` 只读核对已启用的键位与启动程序。没有读取真实桌面像素、剪贴板或向真实桌面注入输入。没有安装、改键位或更改自启动。
 - **隔离桌面**　在临时运行目录用 Sway headless 创建虚拟输出，部分用例再嵌套启动 niri。使用 Mesa 软件渲染。每个测试有自己的 HOME、Wayland 套接字、剪贴板、设置和保存目录。托盘测试单独启动私有 D-Bus。屏幕内容由测试图片和测试应用构成。用虚拟鼠标及 wtype 驱动操作，用 grim 独立读取合成器画面，再与 PNG、剪贴板和钉图像素对照。
 - **仍需实机体验的部分**　实际多显示器间的硬件刷新与色彩一致性、专有显卡驱动、真实输入法候选框和桌面面板的托盘布局。文件选择实测使用 Zenity 回退，系统 Portal 对话框由桌面服务决定。未通过真实设备验证硬件热插拔。不能用软件渲染的测试耗时推算物理机帧率。
 
-## 结果
+## Linux 结果
 
-29 项单元测试覆盖坐标与跨屏裁剪、单像素微调、标注和透明像素、颜色解析、8 / 10 位缓冲区、旋转、钉图缩放与找回、历史容量、单实例、无损读写、快捷键录入与冲突、KDL 引用和文件归属等。0.3.0 的四项新增检查如下。
+31 项单元测试覆盖坐标与跨屏裁剪、单像素微调、标注和透明像素、颜色解析、8 / 10 位缓冲区、旋转、钉图缩放与找回、历史容量、单实例、无损读写、快捷键录入与冲突、KDL 引用和文件归属等。0.4.0 新增的两项软件渲染检查覆盖三角形接缝、裁剪、纹理释放和多个重叠输入区域的透明合成。0.3.0 的四项新增检查如下。
 
 - 深浅主题的文字、次要说明、线条图标和开关都检查对比度。主操作文字至少 7∶1，次要文字至少 4.5∶1。
 - 三张内置图标逐像素检查红、绿、蓝三通道相等，确认背景透明、主体可见。
@@ -40,7 +82,7 @@
 | `tray_on_private_bus` | 校验 StatusNotifierItem 菜单、主操作打开控制台、次操作从剪贴板钉色卡 |
 | `niri_walkthrough` | 实操两个序号、中文标注、箭头、椭圆、调色板、多张钉图和主题切换。对照未遮挡钉图像素和剪贴板 |
 
-## 从源码复现
+## 从 Linux 源码复现
 
 ```sh
 cargo fmt --all --check

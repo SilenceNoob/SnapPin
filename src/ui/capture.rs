@@ -220,7 +220,7 @@ impl View<'_> {
                 &p,
                 center + vec2(13., 0.),
                 Align2::CENTER_CENTER,
-                note,
+                local_hint(note),
                 14.,
                 self.t.text,
             );
@@ -489,7 +489,7 @@ impl View<'_> {
                 ink,
             );
             if over {
-                self.tip = Some((r, hint.to_owned()))
+                self.tip = Some((r, local_hint(hint).into_owned()))
             }
         }
         if e.palette {

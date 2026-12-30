@@ -1,14 +1,15 @@
-//! One process per Wayland display. The lock is held by the event loop, not
-//! by the listener thread, so a crash cannot leave the next launch blocked.
+//! One process per desktop session. Only commands travel over local IPC.
+#[cfg(target_os = "linux")]
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::PathBuf;
+#[cfg(unix)]
 use std::{
     fs::{self, File},
-    hash::{DefaultHasher, Hash, Hasher},
     io::{Read, Write},
     os::unix::{
         fs::{DirBuilderExt, MetadataExt},
         net::{UnixListener, UnixStream},
     },
-    path::PathBuf,
     time::Duration,
 };
 
@@ -36,7 +37,7 @@ SnapPin · 截图与钉图
 
   hub            打开控制台（默认）
   shortcuts      打开全局快捷键设置
-  shortcuts-check [按键]  只读检测配置冲突
+  shortcuts-check [按键]  只读检查快捷键设置
   snip           冻结屏幕并开始截图
   paste          钉住剪贴板中的图片、颜色或文字
   pin <路径>     钉住已有的本地图片
@@ -45,10 +46,10 @@ SnapPin · 截图与钉图
   unlock         解除全部鼠标穿透
   daemon         只在后台等待命令
   quit           退出并清空内存历史
-  doctor         只读检查桌面协议与输出
+  doctor         只读检查运行环境与显示器
   --version      版本信息
 
-首次启动在前台持续运行，后续命令发给同一 Wayland 会话的进程。";
+首次启动后驻留，后续命令发给当前桌面的同一进程。";
 
 pub fn parse(args: &[String]) -> Result<Command> {
     let action = args.first().map_or("hub", String::as_str);
@@ -75,18 +76,38 @@ pub fn parse(args: &[String]) -> Result<Command> {
     })
 }
 
+#[cfg(windows)]
+#[path = "native/pipe.rs"]
+mod pipe;
+#[cfg(windows)]
+pub use pipe::Session;
+
+#[cfg(unix)]
 pub struct Session {
     path: PathBuf,
     _lock: File,
 }
 
+#[cfg(unix)]
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
     }
 }
 
+#[cfg(unix)]
 impl Session {
+    #[cfg(target_os = "macos")]
+    pub fn acquire(
+        cmd: &Command,
+        deliver: impl Fn(Command) -> bool + Send + 'static,
+    ) -> Result<Option<Self>> {
+        let id = rustix::process::getuid().as_raw();
+        let dir = std::env::temp_dir().join(format!("snappin-{id}"));
+        Self::at(dir, cmd, deliver)
+    }
+
+    #[cfg(target_os = "linux")]
     pub fn acquire(
         cmd: &Command,
         deliver: impl Fn(Command) -> bool + Send + 'static,
@@ -166,7 +187,7 @@ impl Session {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(unix, test))]
 mod tests {
     use super::*;
 
