@@ -10,7 +10,7 @@ SnapPin keeps screenshots, notes, and color swatches above your other windows. C
 
 ## Quick start
 
-SnapPin 0.4.0 is a desktop app built with Rust and egui. **The interface is in Simplified Chinese.** The steps below include the labels you'll see on screen.
+SnapPin 0.5.0 is built with Rust and egui. It supports English and Simplified Chinese on Windows, macOS and Linux.
 
 If you have the source code, [build SnapPin for your platform](#build-from-source). If you have a packaged build, extract it first.
 
@@ -22,26 +22,32 @@ If you have the source code, [build SnapPin for your platform](#build-from-sourc
 
 The Windows build is unsigned. The Mac app has an ad hoc signature and hasn't been notarized by Apple. macOS may block a downloaded copy. On your first capture, allow SnapPin to record the screen in **System Settings → Privacy & Security**. Quit and reopen the app if prompted. You can pin files and clipboard content without screen recording permission.
 
+### Choose your language
+
+Open [**Preferences → Language**](docs/images/preferences-en.png) using the sliders icon in the upper right. Choose **Follow system** (the default), **简体中文** or **English**. The panel, tools and tray or menu bar update immediately. SnapPin saves the choice in `settings.json` and keeps your pins and history intact.
+
+**Follow system** uses the first supported language in your system preferences. All Chinese variants use Simplified Chinese. If no supported language is available, SnapPin uses English. System dialogs and messages from the OS can still follow the desktop language.
+
 ### Make your first pin
 
-1. In the main window (the **hub**), click **截取屏幕** (Capture) or press `F1`. The screen freezes. Drag over the area you want to keep.
+1. In the main window (the **hub**), click **Capture** or press `F1`. The screen freezes. Drag over the area you want to keep.
 2. Press `A` and drag to draw an arrow, or press `T`, click, and type a label. Press `Enter` to finish typing.
 3. Press `Ctrl+T` to pin the selection where you captured it. Drag the pin to move it, scroll to zoom, or hold `Ctrl` while scrolling to adjust opacity.
 4. To keep a copy on disk, click the pin and press `Ctrl+S`. Use `Ctrl+C` to copy it instead.
 
-**Try the color swatch above.** Copy `#8581BD`, open the hub, and press `F3` or click **剪贴板钉图** (Pin from clipboard). SnapPin shows the color and its RGB values. The same action accepts images and plain text. To pin a file, click **打开图片** (Open image) or press `Ctrl+O`.
+**Try the color swatch above.** Copy `#8581BD`, open the hub, and press `F3` or click **Pin clipboard**. SnapPin shows the color and its RGB values. The same action accepts images and plain text. To pin a file, click **Open image** or press `Ctrl+O`.
 
 On macOS, you can use `Cmd` in place of `Ctrl` for built-in actions. Some keyboards require `fn` for function keys. By default, `F1` and `F3` work when SnapPin has focus. [Set up global shortcuts](#global-shortcuts) to use them from other apps.
 
-| [Dark theme](docs/images/control.png) | [Light theme](docs/images/control-light.png) |
+| [Dark theme](docs/images/en/control.png) | [Light theme](docs/images/en/control-light.png) |
 | --- | --- |
-| ![Dark hub with Capture and Pin from clipboard buttons](docs/images/control.png) | ![Light hub with the theme switch at the top right](docs/images/control-light.png) |
+| ![Dark hub with Capture and Pin clipboard buttons](docs/images/en/control.png) | ![Light hub with the theme switch at the top right](docs/images/en/control-light.png) |
 
 Use the sun or moon at the top right to switch themes. Closing the hub leaves SnapPin running. Reopen it from the system tray, the Mac menu bar, or `snappin hub`. Use the power button at the bottom right or `snappin quit` to exit.
 
 ## Working with pins
 
-Hover over a pin to reveal its toolbar. Right-click for the [full menu](docs/images/menu-light.png). Click the pin before using keyboard shortcuts. On niri, pins stay visible when you switch workspaces.
+Hover over a pin to reveal its toolbar. Right-click for the [full menu](docs/images/en/menu-light.png). Click the pin before using keyboard shortcuts. On niri, pins stay visible when you switch workspaces.
 
 | Action | How |
 | --- | --- |
@@ -51,18 +57,18 @@ Hover over a pin to reveal its toolbar. Right-click for the [full menu](docs/ima
 | Rotate or flip | `1` rotates left, `2` rotates right, `3` flips horizontally, and `4` flips vertically. |
 | Annotate again | Press `Space` to edit and `Enter` to apply. `Esc` cancels. Applied marks become part of the image. |
 | Copy, save, or sample | `Ctrl+C` copies the image, `Ctrl+S` saves a PNG, and `C` copies the color under the pointer. Display zoom, opacity, and shadows stay out of the exported image. |
-| Click through a pin | Press `X` to send clicks to the window underneath. Use **钉图管理** (Manage pins) or `snappin unlock` to turn click-through off. |
-| Hide | Double-click, press `Esc`, or use `Ctrl+W`. The pin stays in **钉图管理**. |
+| Click through a pin | Press `X` to send clicks to the window underneath. Use **Pins** or `snappin unlock` to turn click-through off. |
+| Hide | Double-click, press `Esc`, or use `Ctrl+W`. The pin stays in **Pins**. |
 | Recover all pins | `snappin restore` brings back hidden and off-screen pins and turns off click-through. |
 | Remove | Press `Delete`, or `Backspace` on a Mac. This removes the pin from the session. **Saved files stay on disk.** |
 
 ## Capture and annotation
 
-SnapPin hides its own windows before capturing. Drag to select a region, or click a detected window to select its visible bounds. Any windows covering that area will appear in the screenshot. In **偏好设置** (Preferences), you can toggle the magnifier, window detection, and whether to include the pointer.
+SnapPin hides its own windows before capturing. Drag to select a region, or click a detected window to select its visible bounds. Any windows covering that area will appear in the screenshot. In **Preferences**, you can toggle the magnifier, window detection, and whether to include the pointer.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/capture-light.png">
-  <img src="docs/images/capture.png" alt="A 1020 × 520 selection with arrows, numbered labels, and the annotation toolbar and color palette below it">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/en/capture-light.png">
+  <img src="docs/images/en/capture.png" alt="A 1020 × 520 selection with arrows, numbered labels, and the annotation toolbar and color palette below it">
 </picture>
 
 | Task | Controls |
@@ -82,11 +88,11 @@ A single-display crop preserves the original pixels. A selection spanning displa
 
 ## Global shortcuts
 
-**Global shortcuts are off by default.** From the hub, open **偏好设置 → 全局快捷键** (Preferences → Global shortcuts), or run `snappin shortcuts`. Preview the settings in [dark](docs/images/global-shortcuts.png) or [light](docs/images/global-shortcuts-light.png) mode.
+**Global shortcuts are off by default.** From the hub, open **Preferences → Global shortcuts**, or run `snappin shortcuts`. Preview the settings in [dark](docs/images/en/global-shortcuts.png) or [light](docs/images/en/global-shortcuts-light.png) mode.
 
-1. Choose **推荐键位** (Recommended) or **F1 / F3 方案**. To record a custom combination, click a key field and press the keys. Pair letters and numbers with `Ctrl`, `Alt`, or `Super`. Press `Esc` to cancel or `Backspace` to clear. Recording times out after 15 seconds.
-2. Click **检查并启用** (Review), check the bindings and file paths, then click **确认启用** (Enable). A global binding can take a key away from the active app, including `F1` for Help or `F3` for Find.
-3. To revise a binding, choose **检查更改 → 应用更改**. To remove all bindings, choose **停用 → 确认停用**. The [hub shows the active shortcuts](docs/images/control-custom.png) after confirmation.
+1. Choose **Suggested** or **F1 / F3**. To record a custom combination, click a key field and press the keys. Pair letters and numbers with `Ctrl`, `Alt`, or `Super`. Press `Esc` to cancel or `Backspace` to clear. Recording times out after 15 seconds.
+2. Click **Review & enable**, check the bindings and file paths, then click **Enable**. A global binding can take a key away from the active app, including `F1` for Help or `F3` for Find.
+3. To revise a binding, choose **Review changes → Apply changes**. To remove all bindings, choose **Disable** and confirm. The [hub shows the active shortcuts](docs/images/en/control-custom.png) after confirmation.
 
 | Action | Recommended | F1 / F3 preset |
 | --- | --- | --- |
@@ -114,8 +120,8 @@ If the main config is a symlink or hard link, or the managed file has been edite
 
 ## Files and privacy
 
-- **Saved images** go into `SnapPin` under your system Pictures folder, with `~/Pictures/SnapPin` as the fallback. Click **保存目录** (Save folder) to open it. You can change the folder in Preferences. SnapPin gives each PNG a timestamped name and adds a number if the name already exists. SnapPin never automatically deletes saved images.
-- **Pins and recent captures** live in memory. Quitting clears both. Disabling **截图历史** (Capture history) clears recent captures immediately and leaves existing pins in place. History holds up to 16 images or 192 MiB, whichever limit comes first.
+- **Saved images** go into `SnapPin` under your system Pictures folder, with `~/Pictures/SnapPin` as the fallback. Click **Save folder** to open it. You can change the folder in Preferences. SnapPin gives each PNG a timestamped name and adds a number if the name already exists. SnapPin never automatically deletes saved images.
+- **Pins and recent captures** live in memory. Quitting clears both. Disabling **History** clears recent captures immediately and leaves existing pins in place. History holds up to 16 images or 192 MiB, whichever limit comes first.
 - **Screen and clipboard data** are read when you request a capture or paste. SnapPin processes them locally and doesn't upload your images, text, or window information. Your clipboard manager may keep its own copies.
 
 Preferences are stored in `settings.json` in the following directories. On Windows and macOS, `hotkeys.json` lives alongside it.
@@ -168,7 +174,7 @@ cargo build --release --locked
 .\target\release\snappin.exe
 ```
 
-To create `SnapPin-0.4.0-windows-x86_64.zip`, run `py -3 scripts/package-desktop.py windows`. With the `x86_64-pc-windows-gnu` Rust target, a MinGW-w64 linker, and `windres`, use `python3 scripts/package-desktop.py windows-gnu` instead.
+To create `SnapPin-0.5.0-windows-x86_64.zip`, run `py -3 scripts/package-desktop.py windows`. With the `x86_64-pc-windows-gnu` Rust target, a MinGW-w64 linker, and `windres`, use `python3 scripts/package-desktop.py windows-gnu` instead.
 
 ### macOS
 
@@ -178,7 +184,7 @@ Install the Xcode Command Line Tools and a macOS 14 or newer SDK. To run on the 
 MACOSX_DEPLOYMENT_TARGET=14.0 cargo run --release --locked -- hub
 ```
 
-To build `SnapPin-0.4.0-macos-universal.zip` for both Apple silicon and Intel, install both Rust targets and run the packaging script. It uses `lipo` to combine the binaries and `codesign` to apply and verify an ad hoc signature.
+To build `SnapPin-0.5.0-macos-universal.zip` for both Apple silicon and Intel, install both Rust targets and run the packaging script. It uses `lipo` to combine the binaries and `codesign` to apply and verify an ad hoc signature.
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -187,7 +193,7 @@ python3 scripts/package-desktop.py macos
 
 ### Linux on Wayland
 
-Build with a C toolchain, `pkg-config`, Wayland client and EGL libraries, libxkbcommon, and an EGL driver with OpenGL ES 3 support. The Chinese interface needs `fc-match` and a CJK font. On Arch Linux and CachyOS, the relevant packages include `base-devel`, `wayland`, `libxkbcommon`, `libglvnd`, `fontconfig`, and `noto-fonts-cjk`.
+Build with a C toolchain, `pkg-config`, Wayland client and EGL libraries, libxkbcommon, and an EGL driver with OpenGL ES 3 support. SnapPin bundles a small font for Chinese UI text. For Chinese notes and annotations, install a full CJK font and `fc-match`. On Arch Linux and CachyOS, the relevant packages include `base-devel`, `wayland`, `libxkbcommon`, `libglvnd`, `fontconfig`, and `noto-fonts-cjk`.
 
 ```sh
 cargo build --release --locked
@@ -197,7 +203,7 @@ cargo build --release --locked
 
 The compositor must support Layer Shell, wlr-screencopy, viewporter, and `wl_shm`. Clipboard integration also requires ext or wlr data control. Window detection on Linux uses niri IPC. File dialogs use XDG Desktop Portal with a Zenity fallback. `xdg-open` opens the save folder. X11 is unsupported.
 
-Run `./scripts/package.sh` to create the archive, named `SnapPin-0.4.0-linux-x86_64.tar.gz` on x86_64. To install locally from a release build or an extracted archive, preview the paths first.
+Run `./scripts/package.sh` to create the archive, named `SnapPin-0.5.0-linux-x86_64.tar.gz` on x86_64. To install locally from a release build or an extracted archive, preview the paths first.
 
 ```sh
 ./scripts/install.sh --dry-run
@@ -208,6 +214,6 @@ The installer places the executable, desktop entry, icon, and [niri shortcut exa
 
 ## Project notes
 
-Scrolling capture, OCR, HDR color management, and restoring pins across restarts are outside the scope of 0.4.0. The [desktop guide](docs/DESKTOP.md), [design notes](docs/PLAN.md), and [test report](docs/TESTING.md) are available in Chinese.
+Scrolling capture, OCR, HDR color management, and restoring pins across restarts are outside the scope of 0.5.0. The [desktop guide](docs/DESKTOP.md), [design notes](docs/PLAN.md), and [test report](docs/TESTING.md) are available in Chinese.
 
 Windows and macOS include a subset of Noto Sans CJK SC for the interface, distributed under the [SIL Open Font License](assets/FONT-LICENSE.txt). Normal builds use the checked-in assets. Maintainers can regenerate the icons and font subset on Linux with `scripts/desktop-icons.sh` and `scripts/subset-font.sh`.

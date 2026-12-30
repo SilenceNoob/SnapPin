@@ -13,6 +13,7 @@ mod services;
 use crate::{
     app::{App, Scene},
     desktop::{Desktop, Screen, bounds, nearest},
+    i18n::tr,
     ipc::{Command, Session},
     raster::{Layer, Renderer},
     shortcuts::{Report, Task},
@@ -61,16 +62,18 @@ pub fn doctor() -> Result<()> {
     );
     os::doctor()?;
     println!(
-        "应用配置  {}",
-        dirs::config_dir()
-            .unwrap_or_default()
-            .join("snappin")
-            .display()
+        "{}",
+        tr::app_config(
+            dirs::config_dir()
+                .unwrap_or_default()
+                .join("snappin")
+                .display()
+        )
     );
     Ok(())
 }
 
-pub fn run(first: Command) -> Result<()> {
+pub fn run(first: Command, config: Result<crate::storage::Settings>) -> Result<()> {
     let mut builder = EventLoop::<Signal>::with_user_event();
     #[cfg(target_os = "macos")]
     {
@@ -98,7 +101,7 @@ pub fn run(first: Command) -> Result<()> {
     let ctx = egui::Context::default();
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
     let jobs = services::worker(proxy.clone())?;
-    let app = App::new(&ctx, jobs);
+    let app = App::new(&ctx, jobs, config);
     let now = Instant::now();
     let mut host = Host {
         app,
@@ -207,7 +210,7 @@ struct Host {
     proxy: Proxy,
     first: Option<Command>,
     hotkeys: Option<hotkeys::Hotkeys>,
-    tray: Option<tray_icon::TrayIcon>,
+    tray: Option<services::Tray>,
     surfaces: HashMap<(u32, usize), Pane>,
     renderer: Renderer,
     modifiers: ModifiersState,
@@ -228,19 +231,17 @@ struct Host {
 impl Host {
     fn setup(&mut self, el: &ActiveEventLoop, command: Command) -> Result<()> {
         self.layout(el);
-        ensure!(!self.app.screens.is_empty(), "找不到显示器");
+        ensure!(!self.app.screens.is_empty(), tr::no_monitors());
         if std::env::var_os("SNAPPIN_NO_TRAY").is_none() {
             match services::tray(self.proxy.clone()) {
                 Ok(tray) => self.tray = Some(tray),
-                Err(e) => eprintln!("SnapPin · 托盘不可用 {e:#}"),
+                Err(e) => eprintln!("{}", tr::tray_failed(e)),
             }
         }
         self.hotkeys = hotkeys::Hotkeys::new().ok();
         let result = self.shortcuts(Task::Inspect);
         let issue = match &result {
-            Ok(report) if !report.used.is_empty() => {
-                Some("部分全局快捷键无法注册，请打开快捷键设置检查冲突。".to_owned())
-            }
+            Ok(report) if !report.used.is_empty() => Some(tr::registration_failed().to_owned()),
             Err(e) => Some(e.clone()),
             _ => None,
         };
@@ -255,7 +256,7 @@ impl Host {
     fn shortcuts(&mut self, task: Task) -> Result<Report, String> {
         self.hotkeys
             .as_mut()
-            .ok_or("系统全局快捷键服务不可用")?
+            .ok_or(tr::no_hotkey_service())?
             .run(task)
             .map_err(|e| e.to_string())
     }
@@ -315,9 +316,7 @@ impl Host {
         }
         if capture.started {
             self.capture = None;
-            self.app.captured(Err(anyhow::anyhow!(
-                "截图超时，请检查屏幕录制权限或显示器状态"
-            )));
+            self.app.captured(Err(anyhow::anyhow!(tr::check_access())));
             self.dirty = true;
             return;
         }
@@ -438,6 +437,9 @@ impl Host {
         if self.layout_after <= Instant::now() {
             self.layout(el);
         }
+        if let Some(tray) = &mut self.tray {
+            tray.refresh_language();
+        }
         self.dirty |= self.app.tick();
         if !self.app.screens.is_empty() {
             if self.app.request_snip {
@@ -455,7 +457,7 @@ impl Host {
                     if services::pick(kind, self.app.settings.dir(), self.proxy.clone()).is_err() {
                         self.picking = false;
                         self.app.chosen(None);
-                        self.app.notify("无法启动文件选择器", true);
+                        self.app.notify(tr::picker_failed(), true);
                         self.dirty = true;
                     }
                 }
@@ -533,7 +535,7 @@ impl ApplicationHandler<Signal> for Host {
                             .screens
                             .iter()
                             .copied()),
-                        "显示器布局有变化，请重新截图"
+                        tr::layout_changed()
                     );
                     self.app.candidates = snapshot.candidates;
                     Ok(snapshot.desktop)

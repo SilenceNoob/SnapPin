@@ -26,6 +26,30 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
 
 const EXE: &str = env!("CARGO_BIN_EXE_snappin");
 
+#[test]
+fn cli_language_uses_system_preferences_and_saved_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let help = |key: &str, value: &str| {
+        let mut cmd = Command::new(EXE);
+        cmd.env_clear()
+            .env("XDG_CONFIG_HOME", dir.path())
+            .env(key, value)
+            .arg("--help");
+        String::from_utf8(ok(cmd)).unwrap()
+    };
+    assert!(help("LANG", "zh_CN.UTF-8").contains("打开控制台"));
+    assert!(help("LC_MESSAGES", "en_GB.UTF-8").contains("Open the control panel"));
+    assert!(help("LANGUAGE", "fr:zh_Hans:en").contains("打开控制台"));
+    assert!(help("LANG", "ja_JP.UTF-8").contains("Open the control panel"));
+    let folder = dir.path().join("snappin");
+    fs::create_dir(&folder).unwrap();
+    let file = folder.join("settings.json");
+    fs::write(&file, r#"{"language":"en"}"#).unwrap();
+    assert!(help("LANG", "zh_CN.UTF-8").contains("Open the control panel"));
+    fs::write(&file, r#"{"language":"zh-CN"}"#).unwrap();
+    assert!(help("LANG", "en_US.UTF-8").contains("打开控制台"));
+}
+
 #[derive(Default)]
 struct Driver {
     ime_active: bool,
@@ -646,6 +670,59 @@ fn rotated_output_and_layout_change() {
 }
 
 #[test]
+#[ignore = "requires headless sway, niri and grim"]
+fn niri_language_preference_switches_live_and_survives_restart() {
+    let mut lab = Lab::create(true);
+    let mouse = Mouse::new(&lab.display, 1440, 900);
+    let settings = lab.root.path().join("config/snappin/settings.json");
+    fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    fs::write(&settings, r#"{"history":false,"include_pointer":true}"#).unwrap();
+    let niri = lab.root.path().join("config/niri/config.kdl");
+    let original = fs::read(&niri).unwrap();
+    let check = |expected: &str| {
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(&settings).unwrap()).unwrap();
+        assert_eq!(saved["language"], expected);
+        assert_eq!(saved["history"], false);
+        assert_eq!(saved["include_pointer"], true);
+        assert_eq!(fs::read(&niri).unwrap(), original);
+    };
+    let title = |lab: &Lab, name: &str| {
+        mouse.to(80, 70);
+        let frame = lab.image();
+        preview(&frame, name, 342, 155, 756, 590);
+        imageops::crop_imm(&frame, 480, 233, 220, 45).to_image()
+    };
+    lab.start("hub");
+    mouse.click(931, 257);
+    let en = title(&lab, "settings-system.png");
+    mouse.click(786, 361);
+    let zh = title(&lab, "settings-zh.png");
+    assert_ne!(en, zh);
+    check("zh-CN");
+    lab.app("quit");
+    lab.start("hub");
+    title(&lab, "control-zh.png");
+    mouse.click(931, 257);
+    same(&title(&lab, "settings-restored.png"), &zh);
+    mouse.click(920, 361);
+    same(&title(&lab, "settings-en.png"), &en);
+    check("en");
+    mouse.click(650, 361);
+    same(&title(&lab, "settings-follow.png"), &en);
+    check("system");
+    lab.app("quit");
+    let mut app = lab.command(EXE);
+    app.arg("hub").env("LANGUAGE", "zh_CN");
+    lab.spawn(app);
+    delay(550);
+    mouse.click(931, 257);
+    same(&title(&lab, "settings-system-zh.png"), &zh);
+    check("system");
+    lab.app("quit");
+}
+
+#[test]
 #[ignore = "requires headless sway, niri, grim, wtype, wl-clipboard, dbus-daemon and gdbus"]
 fn tray_on_private_bus() {
     let mut lab = Lab::create(true);
@@ -662,6 +739,7 @@ fn tray_on_private_bus() {
     let before = lab.image();
     let mut app = lab.command(EXE);
     app.arg("daemon")
+        .env("LANGUAGE", "zh_CN")
         .env_remove("SNAPPIN_NO_TRAY")
         .env("DBUS_SESSION_BUS_ADDRESS", &address);
     lab.spawn(app);
@@ -710,6 +788,33 @@ fn tray_on_private_bus() {
         &["0", "0"],
     );
     assert_ne!(lab.image().get_pixel(510, 346), before.get_pixel(510, 346));
+    let mouse = Mouse::new(&lab.display, 1440, 900);
+    mouse.click(931, 257);
+    mouse.click(920, 361);
+    let menu = call(
+        &lab,
+        "/MenuBar",
+        "com.canonical.dbusmenu.GetLayout",
+        &["0", "1", "[]"],
+    );
+    assert!(
+        menu.contains("Capture")
+            && menu.contains("Disable click-through")
+            && menu.contains("Global shortcuts")
+            && !menu.contains("截取屏幕"),
+        "{menu}"
+    );
+    mouse.click(650, 361);
+    let menu = call(
+        &lab,
+        "/MenuBar",
+        "com.canonical.dbusmenu.GetLayout",
+        &["0", "1", "[]"],
+    );
+    assert!(
+        menu.contains("截取屏幕") && !menu.contains("Global shortcuts"),
+        "{menu}"
+    );
     lab.key("Escape");
     same(&lab.image(), &before);
     lab.copy_text("#1267DE");
@@ -1056,8 +1161,18 @@ fn small_display_uses_matching_hit_regions() {
     let hub = lab.image();
     preview(&hub, "small.png", 0, 0, 480, 360);
     assert_hub(&hub, false);
+    mouse.click(396, 38);
+    mouse.click(289, 114);
+    preview(&lab.image(), "small-language.png", 0, 0, 480, 360);
+    let saved = fs::read(lab.root.path().join("config/snappin/settings.json")).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&saved).unwrap()["language"],
+        "zh-CN"
+    );
+    lab.app("hub");
     mouse.click(130, 97);
     delay(220);
+    preview(&lab.image(), "small-hint.png", 0, 0, 480, 360);
     mouse.drag(33, 39, 422, 195);
     preview(&lab.image(), "small-region.png", 0, 0, 480, 360);
     lab.key("ctrl+c");
@@ -1600,6 +1715,11 @@ fn niri_monochrome_themes() {
     preview(&lab.image(), "hover.png", 342, 155, 756, 590);
     mouse.click(931, 257);
     panel("settings.png");
+    mouse.click(786, 361);
+    panel("preferences-zh.png");
+    mouse.click(920, 361);
+    panel("preferences-en.png");
+    mouse.click(650, 361);
     lab.app("hub");
     mouse.click(848, 257);
     assert_hub(&panel("control-light.png"), true);
@@ -1613,6 +1733,7 @@ fn niri_monochrome_themes() {
     lab.app("snip");
     delay(290);
     mouse.to(647, 300);
+    preview(&lab.image(), "hint-en.png", 440, 795, 560, 105);
     preview(&lab.image(), "magnifier-light.png", 455, 180, 490, 346);
     mouse.drag(210, 151, 1230, 671);
     mouse.to(1350, 100);

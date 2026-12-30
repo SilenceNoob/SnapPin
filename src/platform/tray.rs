@@ -54,18 +54,13 @@ impl Tray for Status {
         let _ = self.0.send(Command::Paste);
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        vec![
-            item("截取屏幕", Command::Snip),
-            item("剪贴板钉图", Command::Paste),
-            MenuItem::Separator,
-            item("显示 / 隐藏钉图", Command::Toggle),
-            item("找回所有钉图", Command::Restore),
-            item("解除鼠标穿透", Command::Unlock),
-            MenuItem::Separator,
-            item("打开控制台", Command::Hub),
-            item("全局快捷键", Command::Shortcuts),
-            item("退出 SnapPin", Command::Quit),
-        ]
+        crate::ipc::tray_menu()
+            .into_iter()
+            .map(|entry| match entry {
+                Some((label, command)) => item(label, command),
+                None => MenuItem::Separator,
+            })
+            .collect()
     }
 }
 
@@ -73,15 +68,21 @@ pub fn start(commands: Sender<Command>) -> Option<mpsc::Sender<()>> {
     if std::env::var_os("SNAPPIN_NO_TRAY").is_some() {
         return None;
     }
-    let (lifetime, done) = mpsc::channel();
+    let (refresh, updates) = mpsc::channel();
     std::thread::Builder::new()
         .name("snappin-tray".into())
         .spawn(move || {
             if let Ok(tray) = Status(commands).assume_sni_available(true).spawn() {
-                let _ = done.recv();
+                // ksni caches the menu. Rebuild it on language changes and
+                // keep D-Bus round trips off the UI thread.
+                while updates.recv().is_ok() {
+                    if tray.update(|_| ()).is_none() {
+                        break;
+                    }
+                }
                 tray.shutdown().wait();
             }
         })
         .ok()?;
-    Some(lifetime)
+    Some(refresh)
 }

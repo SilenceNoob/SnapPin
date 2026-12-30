@@ -2,6 +2,7 @@
 //! no mutation of the clipboard while the user is still choosing a region.
 use super::Host;
 use crate::desktop::{self, Desktop, Frame, Screen};
+use crate::i18n::tr;
 use anyhow::{Context, Result, bail, ensure};
 use image::{RgbaImage, imageops};
 use smithay_client_toolkit::shm::{Shm, raw::RawPool};
@@ -56,7 +57,7 @@ impl Capture {
         let manager: Manager = host
             .globals
             .bind(&host.qh, 1..=3, ())
-            .context("当前桌面未提供 wlr-screencopy，无法冻结屏幕")?;
+            .context(tr::no_screencopy())?;
         let pending: Vec<_> = host
             .outputs
             .iter()
@@ -71,7 +72,7 @@ impl Capture {
             .collect();
         // The specification keeps all outstanding frames valid.
         manager.destroy();
-        ensure!(!pending.is_empty(), "没有可用的屏幕");
+        ensure!(!pending.is_empty(), tr::no_outputs());
         Ok(Self {
             pending,
             frames: Vec::new(),
@@ -90,7 +91,7 @@ impl Capture {
             }));
         }
         if Instant::now() >= self.deadline {
-            return Some(Err(anyhow::anyhow!("等待屏幕画面超时，请重试")));
+            return Some(Err(anyhow::anyhow!(tr::capture_timeout())));
         }
         None
     }
@@ -114,7 +115,7 @@ impl Capture {
                 stride,
             } => {
                 let WEnum::Value(format) = format else {
-                    bail!("无法识别屏幕缓冲区格式")
+                    bail!(tr::unknown_buffer())
                 };
                 p.spec = Some(BufferSpec {
                     format,
@@ -132,9 +133,9 @@ impl Capture {
             } => p.invert = flags.contains(Flags::YInvert),
             Event::Ready { .. } => {
                 let mut p = self.pending.swap_remove(i);
-                let (buffer, mut pool) = p.storage.take().context("未收到共享内存")?;
+                let (buffer, mut pool) = p.storage.take().context(tr::missing_memory())?;
                 buffer.destroy();
-                let spec = p.spec.context("缺少屏幕格式")?;
+                let spec = p.spec.context(tr::missing_format())?;
                 let pixels = spec.decode(pool.mmap(), p.invert, p.transform)?;
                 p.screen.pixels = [pixels.width(), pixels.height()];
                 self.frames.push(Frame {
@@ -142,7 +143,7 @@ impl Capture {
                     pixels: Arc::new(pixels),
                 });
             }
-            Event::Failed => bail!("合成器拒绝或中止了截图"),
+            Event::Failed => bail!(tr::capture_denied()),
             _ => {}
         }
         Ok(())
@@ -151,14 +152,14 @@ impl Capture {
 
 impl Pending {
     fn copy(&mut self, shm: &Shm, qh: &QueueHandle<Host>) -> Result<()> {
-        let s = self.spec.context("屏幕不支持共享内存截图")?;
+        let s = self.spec.context(tr::shared_memory_unsupported())?;
         desktop::check_size(s.width, s.height)?;
         let size = s.stride as usize * s.height as usize;
         ensure!(
             size <= 256 * 1024 * 1024 && s.stride >= s.width * 4,
-            "屏幕缓冲区尺寸异常"
+            tr::bad_buffer_size()
         );
-        ensure!(self.storage.is_none(), "重复的屏幕缓冲区");
+        ensure!(self.storage.is_none(), tr::duplicate_buffer());
         let mut pool = RawPool::new(size, shm)?;
         let buffer = pool.create_buffer(
             0,
@@ -183,7 +184,7 @@ impl BufferSpec {
             Xbgr8888 | Abgr8888 => (false, false),
             Xrgb2101010 | Argb2101010 => (true, true),
             Xbgr2101010 | Abgr2101010 => (false, true),
-            other => bail!("暂不支持屏幕像素格式 {other:?}"),
+            other => bail!(tr::pixel_format(format_args!("{other:?}"))),
         };
         let (w, h, stride) = (
             self.width as usize,
@@ -192,7 +193,7 @@ impl BufferSpec {
         );
         ensure!(
             stride >= w * 4 && bytes.len() >= stride * h,
-            "屏幕缓冲区数据不完整"
+            tr::incomplete_buffer()
         );
         let mut pixels = RgbaImage::new(self.width, self.height);
         for (y, row) in pixels.as_mut().chunks_exact_mut(w * 4).enumerate() {

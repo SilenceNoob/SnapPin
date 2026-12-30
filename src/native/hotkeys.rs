@@ -1,9 +1,10 @@
 //! Global registrations live on the native event-loop thread. Reserve new
 //! combinations before releasing old ones. Failed changes leave the previous
 //! bindings, including their on-disk representation, in place.
+use crate::i18n::tr;
 use crate::{
     ipc::Command,
-    shortcuts::{Bindings, COMMANDS, COUNT, Chord, Installed, LABELS, Report, Task},
+    shortcuts::{Bindings, COMMANDS, COUNT, Chord, Installed, Report, Task, labels},
 };
 use anyhow::{Context, Result, ensure};
 use global_hotkey::{GlobalHotKeyManager, hotkey::HotKey};
@@ -17,7 +18,7 @@ use tempfile::NamedTempFile;
 
 fn config() -> Result<PathBuf> {
     Ok(dirs::config_dir()
-        .context("无法确定设置目录")?
+        .context(tr::no_config_dir())?
         .join("snappin/hotkeys.json"))
 }
 
@@ -26,9 +27,9 @@ fn read(path: &Path) -> Result<Option<Bindings>> {
         return Ok(None);
     }
     let meta = fs::symlink_metadata(path)?;
-    ensure!(meta.is_file() && meta.len() < 16384, "快捷键设置文件无效");
-    let slots: [Option<String>; COUNT] = serde_json::from_slice(&fs::read(path)?)
-        .context("快捷键设置文件损坏，请检查 hotkeys.json")?;
+    ensure!(meta.is_file() && meta.len() < 16384, tr::bad_key_file());
+    let slots: [Option<String>; COUNT] =
+        serde_json::from_slice(&fs::read(path)?).context(tr::corrupt_key_file())?;
     let mut bindings = Bindings::default();
     for (slot, name) in bindings.0.iter_mut().zip(slots) {
         *slot = name.as_deref().map(Chord::parse).transpose()?;
@@ -39,7 +40,7 @@ fn read(path: &Path) -> Result<Option<Bindings>> {
 
 fn write(path: &Path, bindings: Option<&Bindings>) -> Result<()> {
     if let Some(bindings) = bindings {
-        let parent = path.parent().context("无法确定设置目录")?;
+        let parent = path.parent().context(tr::no_config_dir())?;
         fs::create_dir_all(parent)?;
         let mut file = NamedTempFile::new_in(parent)?;
         let slots = bindings.0.each_ref().map(|v| v.as_ref().map(Chord::name));
@@ -71,27 +72,27 @@ fn native(chord: &Chord) -> Result<HotKey> {
     };
     format!("{prefix}{key}")
         .parse()
-        .map_err(|_| anyhow::anyhow!("系统不支持 {}", chord.name()))
+        .map_err(|_| anyhow::anyhow!(tr::unsupported_chord(chord.name())))
 }
 
 pub fn check_shortcuts(keys: &[String]) -> Result<()> {
     let path = config()?;
-    println!("快捷键设置  {}", path.display());
+    println!("{}", tr::shortcuts_path(path.display()));
     if let Some(saved) = read(&path)? {
-        for (label, key) in LABELS.iter().zip(&saved.0) {
+        for (label, key) in labels().iter().zip(&saved.0) {
             if let Some(chord) = key {
                 println!("  {label}  {}", chord.display());
             }
         }
     } else {
-        println!("未启用全局快捷键");
+        println!("{}", tr::keys_off());
     }
     for name in keys {
         let key = Chord::parse(name)?;
         native(&key)?;
-        println!("{}  格式有效", key.display());
+        println!("{}", tr::valid_key(key.display()));
     }
-    println!("只读检查结束。系统占用情况在 SnapPin 注册按键时检查。");
+    println!("{}", tr::check_native_done());
     Ok(())
 }
 
@@ -105,7 +106,7 @@ impl Hotkeys {
     pub fn new() -> Result<Self> {
         Ok(Self {
             manager: GlobalHotKeyManager::new()
-                .map_err(|_| anyhow::anyhow!("无法启动全局快捷键服务"))?,
+                .map_err(|_| anyhow::anyhow!(tr::start_hotkeys()))?,
             saved: None,
             registered: BTreeMap::new(),
         })
@@ -138,7 +139,7 @@ impl Hotkeys {
             let previous = change.expected.as_ref().map(|s| &s.bindings);
             ensure!(
                 change.config == config && previous == saved.as_ref(),
-                "快捷键已被其他程序修改，请重新检测"
+                tr::refresh_keys()
             );
             saved = change.wanted.map(|v| v.bindings);
             if let Some(value) = &saved {
@@ -156,16 +157,13 @@ impl Hotkeys {
                 if self.manager.register(key).is_ok() {
                     reserved.insert(chord.clone(), key);
                 } else if changing {
-                    anyhow::bail!(
-                        "无法注册 {}，按键可能已被占用。原设置已保留。",
-                        chord.display()
-                    );
+                    anyhow::bail!(tr::register_failed(chord.display()));
                 } else {
-                    used.insert(chord.clone(), "系统或其他应用".to_owned());
+                    used.insert(chord.clone(), tr::system_or_app().to_owned());
                 }
             }
             if changing {
-                write(&config, saved.as_ref()).context("无法保存全局快捷键，原设置已保留")?;
+                write(&config, saved.as_ref()).context(tr::save_keys_failed())?;
             }
             Ok(())
         })();

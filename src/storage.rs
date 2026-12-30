@@ -1,4 +1,5 @@
 use crate::desktop::{MAX_PIXELS, MAX_SIDE, check_size};
+use crate::i18n::{Language, tr};
 use anyhow::{Context, Result, bail, ensure};
 use image::{
     ExtendedColorType, ImageEncoder, ImageReader, Limits, RgbaImage,
@@ -16,6 +17,7 @@ use tempfile::NamedTempFile;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub language: Language,
     pub include_pointer: bool,
     pub magnifier: bool,
     pub history: bool,
@@ -27,6 +29,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Language::System,
             include_pointer: false,
             magnifier: true,
             history: true,
@@ -52,7 +55,7 @@ impl Settings {
     }
     fn path() -> Result<PathBuf> {
         Ok(dirs::config_dir()
-            .context("无法确定设置目录")?
+            .context(tr::no_config_dir())?
             .join("snappin/settings.json"))
     }
     pub fn load() -> Result<Self> {
@@ -97,11 +100,11 @@ pub enum Done {
 pub const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 pub fn load(path: &Path) -> Result<Pixels> {
-    let file = File::open(path).context("无法打开图片")?;
+    let file = File::open(path).context(tr::open_failed())?;
     let meta = file.metadata()?;
     ensure!(
         meta.is_file() && meta.len() <= MAX_FILE,
-        "请选择 128 MiB 以内的本地图片"
+        tr::choose_small_image()
     );
     let mut bytes = Vec::new();
     file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
@@ -109,9 +112,9 @@ pub fn load(path: &Path) -> Result<Pixels> {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Pixels> {
-    ensure!(bytes.len() as u64 <= MAX_FILE, "图片数据超过 128 MiB");
+    ensure!(bytes.len() as u64 <= MAX_FILE, tr::image_too_large());
     let reader = || ImageReader::new(Cursor::new(bytes)).with_guessed_format();
-    let (w, h) = reader()?.into_dimensions().context("无法识别图片格式")?;
+    let (w, h) = reader()?.into_dimensions().context(tr::unknown_image())?;
     check_size(w, h)?;
     let mut image = reader()?;
     let mut limits = Limits::default();
@@ -120,7 +123,7 @@ pub fn decode(bytes: &[u8]) -> Result<Pixels> {
     limits.max_alloc = Some(MAX_PIXELS * 8);
     image.limits(limits);
     Ok(Arc::new(
-        image.decode().context("图片解码失败")?.into_rgba8(),
+        image.decode().context(tr::decode_failed())?.into_rgba8(),
     ))
 }
 
@@ -142,16 +145,16 @@ pub fn save(img: &RgbaImage, dir: &Path) -> Result<PathBuf> {
 }
 
 fn save_named(img: &RgbaImage, dir: &Path, stem: &str) -> Result<PathBuf> {
-    fs::create_dir_all(dir).context("无法创建截图目录")?;
+    fs::create_dir_all(dir).context(tr::create_dir_failed())?;
     // Publish only a complete PNG. The temporary file is private and on the
     // same filesystem as the destination, even when the destination is a mount.
-    let mut tmp = NamedTempFile::new_in(dir).context("无法创建截图文件")?;
+    let mut tmp = NamedTempFile::new_in(dir).context(tr::create_file_failed())?;
     {
         let mut out = BufWriter::new(&mut tmp);
-        encode(img, &mut out).context("无法编码 PNG")?;
-        out.flush().context("无法完整写入截图")?;
+        encode(img, &mut out).context(tr::encode_failed())?;
+        out.flush().context(tr::incomplete_write())?;
     }
-    tmp.as_file().sync_all().context("无法完整写入截图")?;
+    tmp.as_file().sync_all().context(tr::incomplete_write())?;
     for index in 0..1000 {
         let name = if index == 0 {
             format!("{stem}.png")
@@ -162,10 +165,10 @@ fn save_named(img: &RgbaImage, dir: &Path, stem: &str) -> Result<PathBuf> {
         match tmp.persist_noclobber(&path) {
             Ok(_) => return Ok(path),
             Err(err) if err.error.kind() == std::io::ErrorKind::AlreadyExists => tmp = err.file,
-            Err(err) => return Err(err.error).context("无法保存截图"),
+            Err(err) => return Err(err.error).context(tr::save_failed()),
         }
     }
-    bail!("截图文件名冲突，请重试")
+    bail!(tr::name_collision())
 }
 
 #[cfg(test)]

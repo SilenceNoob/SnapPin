@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::tr;
 use crate::{
     app::PinAction,
     picture::uv,
@@ -130,12 +131,12 @@ impl View<'_> {
             (1., t.divider),
         );
         for (i, (ic, op, hint)) in [
-            (Icon::Edit, PinAction::Edit, "标注  Space"),
-            (Icon::Copy, PinAction::Copy, "复制  Ctrl + C"),
-            (Icon::Save, PinAction::Save, "保存  Ctrl + S"),
-            (Icon::More, PinAction::Menu, "更多操作  右键"),
-            (Icon::Hidden, PinAction::Hide, "隐藏  双击"),
-            (Icon::Close, PinAction::Remove, "移除钉图  Delete"),
+            (Icon::Edit, PinAction::Edit, tr::edit_key()),
+            (Icon::Copy, PinAction::Copy, tr::copy_key()),
+            (Icon::Save, PinAction::Save, tr::save_key()),
+            (Icon::More, PinAction::Menu, tr::menu_key()),
+            (Icon::Hidden, PinAction::Hide, tr::hide_key()),
+            (Icon::Close, PinAction::Remove, tr::remove_key()),
         ]
         .into_iter()
         .enumerate()
@@ -172,10 +173,14 @@ impl View<'_> {
             t.text,
         );
         for (i, (kind, op, hint)) in [
-            (Icon::RotateLeft, Transform::CounterClockwise, "逆时针  1"),
-            (Icon::RotateRight, Transform::Clockwise, "顺时针  2"),
-            (Icon::FlipH, Transform::FlipX, "水平翻转  3"),
-            (Icon::FlipV, Transform::FlipY, "垂直翻转  4"),
+            (
+                Icon::RotateLeft,
+                Transform::CounterClockwise,
+                tr::rotate_left(),
+            ),
+            (Icon::RotateRight, Transform::Clockwise, tr::rotate_right()),
+            (Icon::FlipH, Transform::FlipX, tr::flip_horizontal()),
+            (Icon::FlipV, Transform::FlipY, tr::flip_vertical()),
         ]
         .into_iter()
         .enumerate()
@@ -194,7 +199,7 @@ impl View<'_> {
             &p,
             a + vec2(17., 107.),
             Align2::LEFT_CENTER,
-            "不透明度",
+            tr::pin_opacity(),
             14.,
             t.text,
         );
@@ -210,35 +215,40 @@ impl View<'_> {
             at(a, 110., 91., 31., 31.),
             Icon::Minus,
             Action::Pin(pin.id, PinAction::Opacity(-1)),
-            "降低",
+            tr::decrease(),
             false,
         );
         self.button(
             at(a, 211., 91., 31., 31.),
             Icon::Plus,
             Action::Pin(pin.id, PinAction::Opacity(1)),
-            "提高",
+            tr::increase(),
             false,
         );
         p.line_segment([a + vec2(16., 132.), a + vec2(242., 132.)], (1., t.divider));
         for (i, (kind, op, label, shortcut)) in [
-            (Icon::Edit, PinAction::Edit, "标注", "Space"),
-            (Icon::Copy, PinAction::Copy, "复制", "Ctrl + C"),
-            (Icon::Save, PinAction::Save, "保存 PNG", "Ctrl + S"),
-            (Icon::Size, PinAction::Reset, "原始大小", "0"),
+            (Icon::Edit, PinAction::Edit, tr::annotate(), "Space"),
+            (Icon::Copy, PinAction::Copy, tr::copy(), "Ctrl + C"),
+            (Icon::Save, PinAction::Save, tr::save_png(), "Ctrl + S"),
+            (Icon::Size, PinAction::Reset, tr::reset_size(), "0"),
             (
                 Icon::Photo,
                 PinAction::Thumb,
                 if pin.thumbnail.is_some() {
-                    "展开"
+                    tr::expand()
                 } else {
-                    "缩略图"
+                    tr::thumbnail()
                 },
-                "Shift + 双击",
+                tr::shift_double_click(),
             ),
-            (Icon::Pass, PinAction::Pass, "鼠标穿透", "X"),
-            (Icon::Hidden, PinAction::Hide, "隐藏", "双击"),
-            (Icon::Trash, PinAction::Remove, "移除钉图", "Delete"),
+            (Icon::Pass, PinAction::Pass, tr::click_through(), "X"),
+            (
+                Icon::Hidden,
+                PinAction::Hide,
+                tr::hide(),
+                tr::double_click(),
+            ),
+            (Icon::Trash, PinAction::Remove, tr::remove_pin(), "Delete"),
         ]
         .into_iter()
         .enumerate()

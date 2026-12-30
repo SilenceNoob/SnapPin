@@ -1,4 +1,5 @@
 //! One process per desktop session. Only commands travel over local IPC.
+use crate::i18n::tr;
 #[cfg(target_os = "linux")]
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
@@ -30,32 +31,27 @@ pub enum Command {
     Daemon,
 }
 
-pub const HELP: &str = "\
-SnapPin · 截图与钉图
-
-用法    snappin [命令]
-
-  hub            打开控制台（默认）
-  shortcuts      打开全局快捷键设置
-  shortcuts-check [按键]  只读检查快捷键设置
-  snip           冻结屏幕并开始截图
-  paste          钉住剪贴板中的图片、颜色或文字
-  pin <路径>     钉住已有的本地图片
-  toggle         隐藏或显示全部钉图
-  restore        找回隐藏或移出屏幕的钉图
-  unlock         解除全部鼠标穿透
-  daemon         只在后台等待命令
-  quit           退出并清空内存历史
-  doctor         只读检查运行环境与显示器
-  --version      版本信息
-
-首次启动后驻留，后续命令发给当前桌面的同一进程。";
+/// Separators and command order stay fixed when tray labels change.
+pub fn tray_menu() -> [Option<(&'static str, Command)>; 10] {
+    [
+        Some((tr::capture(), Command::Snip)),
+        Some((tr::pin_clipboard(), Command::Paste)),
+        None,
+        Some((tr::toggle_pins(), Command::Toggle)),
+        Some((tr::restore_pins(), Command::Restore)),
+        Some((tr::unlock_pins(), Command::Unlock)),
+        None,
+        Some((tr::open_panel(), Command::Hub)),
+        Some((tr::global_shortcuts(), Command::Shortcuts)),
+        Some((tr::quit(), Command::Quit)),
+    ]
+}
 
 pub fn parse(args: &[String]) -> Result<Command> {
     let action = args.first().map_or("hub", String::as_str);
     ensure!(
         args.len() <= 1 || (action == "pin" && args.len() == 2),
-        "参数过多，请运行 snappin --help"
+        tr::too_many_args()
     );
     Ok(match action {
         "hub" => Command::Hub,
@@ -63,8 +59,8 @@ pub fn parse(args: &[String]) -> Result<Command> {
         "snip" => Command::Snip,
         "paste" => Command::Paste,
         "pin" => {
-            let path = PathBuf::from(args.get(1).context("请指定图片路径")?);
-            ensure!(path.is_file(), "文件不存在或不是普通文件");
+            let path = PathBuf::from(args.get(1).context(tr::need_image_path())?);
+            ensure!(path.is_file(), tr::not_file());
             Command::Pin(path.canonicalize()?)
         }
         "toggle" => Command::Toggle,
@@ -72,7 +68,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
         "unlock" => Command::Unlock,
         "daemon" => Command::Daemon,
         "quit" => Command::Quit,
-        _ => bail!("无法识别的命令 {action}，请运行 snappin --help"),
+        _ => bail!(tr::unknown_command(action)),
     })
 }
 
@@ -112,10 +108,8 @@ impl Session {
         cmd: &Command,
         deliver: impl Fn(Command) -> bool + Send + 'static,
     ) -> Result<Option<Self>> {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-            .context("找不到 XDG_RUNTIME_DIR，请在 Wayland 会话中运行")?;
-        let display = std::env::var_os("WAYLAND_DISPLAY")
-            .context("找不到 WAYLAND_DISPLAY，请在 Wayland 会话中运行")?;
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").context(tr::no_runtime())?;
+        let display = std::env::var_os("WAYLAND_DISPLAY").context(tr::no_display())?;
         let mut key = DefaultHasher::new();
         display.hash(&mut key);
         let dir = PathBuf::from(runtime).join(format!("snappin-{:016x}", key.finish()));
@@ -136,7 +130,7 @@ impl Session {
             meta.is_dir()
                 && meta.uid() == rustix::process::getuid().as_raw()
                 && meta.mode() & 0o077 == 0,
-            "会话目录应由当前用户独占"
+            tr::unsafe_session()
         );
         let lock = File::open(&dir)?;
         let path = dir.join("control.sock");
@@ -157,10 +151,10 @@ impl Session {
                 socket.set_read_timeout(Some(Duration::from_secs(2)))?;
                 let mut ack = [0];
                 socket.read_exact(&mut ack)?;
-                ensure!(ack == [1], "命令发送失败");
+                ensure!(ack == [1], tr::command_failed());
                 return Ok(None);
             }
-            ensure!(retries > 0, "SnapPin 已启动但无法连接该会话");
+            ensure!(retries > 0, tr::session_failed());
             retries -= 1;
             std::thread::sleep(Duration::from_millis(10));
         }

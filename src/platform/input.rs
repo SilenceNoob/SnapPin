@@ -1,4 +1,5 @@
 use super::Host;
+use crate::i18n::tr;
 use egui::{Event, Key, MouseWheelSource, MouseWheelUnit, PointerButton, TouchPhase, vec2};
 use smithay_client_toolkit::{
     seat::{
@@ -38,7 +39,7 @@ impl SeatHandler for Host {
             );
             match kb {
                 Ok(k) => self.keyboard = Some(k),
-                Err(err) => eprintln!("键盘初始化失败 {err}"),
+                Err(err) => eprintln!("{}", tr::keyboard_failed(err)),
             }
             self.init_ime(&seat);
         }
@@ -52,7 +53,7 @@ impl SeatHandler for Host {
             );
             match pointer {
                 Ok(p) => self.pointer = Some(p),
-                Err(err) => eprintln!("指针初始化失败 {err}"),
+                Err(err) => eprintln!("{}", tr::pointer_failed(err)),
             }
         }
     }

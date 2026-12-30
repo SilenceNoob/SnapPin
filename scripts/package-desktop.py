@@ -45,7 +45,8 @@ def macos(stage, target_dir, version):
     shutil.copyfile(ASSETS / "snappin.icns", resources / "SnapPin.icns")
     shutil.copyfile(ASSETS / "FONT-LICENSE.txt", resources / "FONT-LICENSE.txt")
     info = {
-        "CFBundleDevelopmentRegion": "zh_CN",
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "zh-Hans"],
         "CFBundleDisplayName": "SnapPin",
         "CFBundleExecutable": binary.name,
         "CFBundleIconFile": "SnapPin.icns",

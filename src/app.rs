@@ -11,6 +11,7 @@ use crate::{
     desktop::{Desktop, Screen, nearest},
     editor::{Editor, Origin},
     fonts::{Fonts, color_code},
+    i18n::{Language, tr},
     ipc::Command,
     markup::{Style, Tool},
     pins::{History, Id, Pin, Transform},
@@ -100,6 +101,7 @@ pub enum Action {
     Restore,
     Unlock,
     Setting(Setting),
+    Language(Language),
     Shortcut(shortcuts::Button),
     Page(i8),
     Clear,
@@ -163,8 +165,8 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(ctx: &Context, jobs: SyncSender<Work>) -> Self {
-        let config = Settings::load();
+    pub fn new(ctx: &Context, jobs: SyncSender<Work>, config: Result<Settings>) -> Self {
+        let config_failed = config.is_err();
         let mut app = Self {
             screens: vec![],
             quit: false,
@@ -176,7 +178,7 @@ impl App {
             picker: None,
             page: 0,
             pointer: None,
-            settings: config.as_ref().ok().cloned().unwrap_or_default(),
+            settings: config.unwrap_or_default(),
             shortcuts: Shortcuts::default(),
             shortcuts_only: false,
             pins: vec![],
@@ -201,8 +203,8 @@ impl App {
             last_cursor: Pos2::ZERO,
             shift: false,
         };
-        if config.is_err() {
-            app.notify("无法读取设置，已使用默认值", true)
+        if config_failed {
+            app.notify(tr::settings_fallback(), true)
         }
         app
     }
@@ -246,7 +248,7 @@ impl App {
         match cmd {
             Command::Shortcuts => {
                 if self.editor.is_some() {
-                    self.notify("请先完成当前标注，再设置快捷键", false);
+                    self.notify(tr::finish_markup(), false);
                 } else {
                     self.open_panel(Panel::Shortcuts)
                 }
@@ -270,7 +272,7 @@ impl App {
                     if editor.typing() {
                         self.submit(Work::Paste { text_only: true })
                     } else {
-                        self.notify("请先完成或取消当前截图", false)
+                        self.notify(tr::finish_capture(), false)
                     }
                 } else {
                     self.submit(Work::Paste { text_only: false })
@@ -279,7 +281,7 @@ impl App {
             Command::Pin(path) => self.submit(Work::Open(path)),
             Command::Toggle => {
                 if self.pins.is_empty() {
-                    self.notify("还没有钉图", false)
+                    self.notify(tr::no_pins(), false)
                 } else {
                     let hide = self.pins.iter().any(|p| !p.hidden);
                     for pin in &mut self.pins {
@@ -293,13 +295,13 @@ impl App {
                 for pin in &mut self.pins {
                     pin.rescue(&self.screens, true)
                 }
-                self.notify(format!("已找回 {} 张钉图", self.pins.len()), false);
+                self.notify(tr::restored(self.pins.len()), false);
             }
             Command::Unlock => {
                 for pin in &mut self.pins {
                     pin.passthrough = false
                 }
-                self.notify("已解除鼠标穿透", false)
+                self.notify(tr::pass_disabled(), false)
             }
             Command::Quit => self.quit = true,
             Command::Daemon => {}
@@ -359,10 +361,10 @@ impl App {
                 std::sync::mpsc::TrySendError::Full(Work::Shortcuts(_))
                     | std::sync::mpsc::TrySendError::Disconnected(Work::Shortcuts(_))
             ) {
-                self.shortcuts.completed(Err("任务繁忙，请稍后重试".into()));
+                self.shortcuts.completed(Err(tr::busy().into()));
                 return;
             }
-            self.notify("任务繁忙，请稍后重试", true)
+            self.notify(tr::busy(), true)
         } else {
             self.pending.push_back(None);
         }
@@ -370,7 +372,7 @@ impl App {
 
     fn submit_editor(&mut self, job: Work) -> bool {
         if self.jobs.try_send(job).is_err() {
-            self.notify("任务繁忙，请稍后重试", true);
+            self.notify(tr::busy(), true);
             return false;
         }
         if let Some(e) = &self.editor {
@@ -404,8 +406,8 @@ impl App {
                 Err(e) => self.notify(e.to_string(), true),
             },
             Ok(Done::Copied | Done::Saved(_)) if self.editor.is_some() || self.request_snip => {}
-            Ok(Done::Copied) => self.notify("已复制到剪贴板", false),
-            Ok(Done::Saved(path)) => self.notify(format!("已保存到 {}", path.display()), false),
+            Ok(Done::Copied) => self.notify(tr::copied(), false),
+            Ok(Done::Saved(path)) => self.notify(tr::saved(path.display()), false),
             Ok(Done::Configured) => {}
             Err(err) => {
                 if let Some(mut editor) = rollback
@@ -442,7 +444,7 @@ impl App {
                         self.settings.save_dir = Some(path);
                         self.submit(Work::Settings(self.settings.clone()));
                     } else {
-                        self.notify("请选择本地文件夹", true);
+                        self.notify(tr::local_dir(), true);
                     }
                 }
             }
@@ -486,7 +488,7 @@ impl App {
             }
         }
         if count > 48 || bytes > 512 * 1024 * 1024 {
-            self.notify("钉图已达数量或容量上限，请先移除部分钉图", true);
+            self.notify(tr::pin_limit(), true);
             return false;
         }
         true
@@ -583,6 +585,10 @@ impl App {
     }
 
     fn open_panel(&mut self, panel: Panel) {
+        if self.settings.language == Language::System {
+            // A resident app can outlive a change in the user's preferred languages.
+            Language::System.activate();
+        }
         self.shortcuts.stop_recording();
         // Load the saved labels once, off the UI thread. Opening the
         // shortcut editor always checks the configuration again.

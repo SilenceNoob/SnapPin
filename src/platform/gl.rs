@@ -1,5 +1,6 @@
 //! EGL resources stay on the Wayland/UI thread. One GL context and one egui
 //! texture namespace are shared by all outputs.
+use crate::i18n::tr;
 use anyhow::{Context, Result};
 use egui::{ClippedPrimitive, TexturesDelta, Vec2, epaint::Primitive};
 use egui_glow::{Painter, glow};
@@ -37,7 +38,7 @@ impl Graphics {
                 &[egl::ATTRIB_NONE],
             )?
         };
-        API.initialize(display).context("无法初始化 Wayland EGL")?;
+        API.initialize(display).context(tr::egl_failed())?;
         API.bind_api(egl::OPENGL_ES_API)?;
         let config = API
             .choose_first_config(
@@ -64,7 +65,7 @@ impl Graphics {
                     egl::NONE,
                 ],
             )?
-            .context("找不到带透明通道的 OpenGL ES 3 配置")?;
+            .context(tr::no_gl_alpha())?;
         let context = API.create_context(
             display,
             config,
@@ -72,7 +73,7 @@ impl Graphics {
             &[egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE],
         )?;
         API.make_current(display, None, None, Some(context))
-            .context("EGL 驱动不支持无窗口的渲染上下文")?;
+            .context(tr::egl_surfaceless())?;
         // SAFETY: GLES is current on this thread. All calls (including
         // destruction) stay on the same thread and use this context.
         let gl = unsafe {
@@ -82,7 +83,7 @@ impl Graphics {
             })
         };
         let painter = Painter::new(Arc::new(gl), "", None, false)
-            .map_err(|err| anyhow::anyhow!("egui 初始化失败 {err}"))?;
+            .map_err(|err| anyhow::anyhow!(tr::egui_failed(err)))?;
         Ok(Self {
             display,
             config,

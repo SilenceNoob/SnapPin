@@ -4,6 +4,7 @@ mod app;
 mod desktop;
 mod editor;
 mod fonts;
+mod i18n;
 mod ipc;
 mod markup;
 mod picture;
@@ -40,13 +41,19 @@ fn main() -> std::process::ExitCode {
 }
 
 fn run() -> anyhow::Result<()> {
+    let config = storage::Settings::load();
+    config
+        .as_ref()
+        .map(|s| s.language)
+        .unwrap_or_default()
+        .activate();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("-h" | "--help" | "help") => println!("{}", ipc::HELP),
+        Some("-h" | "--help" | "help") => println!("{}", i18n::tr::help()),
         Some("-V" | "--version") => println!("SnapPin {}", env!("CARGO_PKG_VERSION")),
         Some("doctor") => platform::doctor()?,
         Some("shortcuts-check") => platform::check_shortcuts(&args[1..])?,
-        _ => platform::run(ipc::parse(&args)?)?,
+        _ => platform::run(ipc::parse(&args)?, config)?,
     }
     Ok(())
 }

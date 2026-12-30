@@ -59,10 +59,27 @@ saved_count() {
     [[ -s "${files[0]}" && ${#files[@]} -eq $1 ]]
 }
 wait_for window_at '1440x900+0+0'
-# Settings -> record F7 -> review -> confirm. First launch must not register anything.
 keys="$WINEPREFIX/drive_c/users/$(id -un)/AppData/Roaming/snappin/hotkeys.json"
+settings="$(dirname "$keys")/settings.json"
+[[ ! -e "$settings" ]]
+# Switch languages in the running process and check each saved preference
+# from a second invocation. Wine's clean test profile uses English.
+wine SnapPin.exe --help > help-system.txt
+grep -Fq 'Open the control panel' help-system.txt
+xdotool mousemove 930 257 click 1 sleep 0.25 mousemove 786 361 click 1
+wait_for test -s "$settings"
+grep -Fq '"language": "zh-CN"' "$settings"
+wine SnapPin.exe --help > help-zh.txt
+grep -Fq '打开控制台' help-zh.txt
+xdotool mousemove 920 361 click 1
+wait_for grep -Fq '"language": "en"' "$settings"
+wine SnapPin.exe --help > help-en.txt
+cmp help-system.txt help-en.txt
+xdotool mousemove 650 361 click 1
+wait_for grep -Fq '"language": "system"' "$settings"
+# Settings -> record F7 -> review -> confirm. First launch must not register anything.
 [[ ! -e "$keys" ]]
-xdotool mousemove 930 257 click 1 sleep 0.25 mousemove 712 314 click 1 sleep 0.25 \
+xdotool mousemove 712 314 click 1 sleep 0.25 \
     mousemove 815 317 click 1 sleep 0.15 key F7 sleep 0.25 mousemove 920 650 click 1 sleep 0.3
 [[ ! -e "$keys" ]]
 xdotool mousemove 798 650 click 1

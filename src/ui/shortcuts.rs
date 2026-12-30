@@ -1,7 +1,8 @@
 use super::*;
+use crate::i18n::tr;
 use crate::{
     app::Panel,
-    shortcuts::{Bindings, Button, LABELS, Review},
+    shortcuts::{Bindings, Button, Review, labels},
 };
 
 const ICONS: [Icon; 6] = [
@@ -30,7 +31,7 @@ impl View<'_> {
             &self.p,
             r.left_center() + vec2(42., 0.),
             Align2::LEFT_CENTER,
-            "全局快捷键",
+            tr::global_shortcuts(),
             15.,
             t.text,
         );
@@ -38,7 +39,7 @@ impl View<'_> {
             &self.p,
             r.right_center() - vec2(37., 0.),
             Align2::RIGHT_CENTER,
-            "设置截图、钉图等桌面按键",
+            tr::shortcuts_hint(),
             13.,
             t.muted,
         );
@@ -87,7 +88,7 @@ impl View<'_> {
         }
     }
 
-    pub(super) fn shortcut_settings(&mut self, a: Pos2) {
+    pub(super) fn shortcut_settings(&mut self, a: Pos2, status_x: f32) {
         let keys = &self.app.shortcuts;
         let t = self.t;
         let p = self.p.clone();
@@ -95,15 +96,19 @@ impl View<'_> {
         let editable = !busy && keys.report.is_some();
         let enabled = keys.active().is_some();
         let status = if busy && keys.review.is_none() {
-            "检测中"
+            tr::checking()
         } else if enabled {
-            "已启用"
+            tr::enabled()
         } else if keys.report.is_none() {
-            "不可用"
+            tr::unavailable()
         } else {
-            "未启用"
+            tr::disabled()
         };
-        let tag = at(a, 193., 26., 72., 26.);
+        let width = p
+            .layout_no_wrap(status.into(), FontId::proportional(12.5), t.text)
+            .size()
+            .x;
+        let tag = at(a, status_x - a.x, 26., (width + 34.).max(72.), 26.);
         p.rect_filled(tag, 13, if enabled { t.primary } else { t.sub });
         let ink = if enabled { t.on_primary } else { t.muted };
         p.circle_filled(tag.left_center() + vec2(13., 0.), 3., ink);
@@ -125,7 +130,7 @@ impl View<'_> {
                 &p,
                 a + vec2(522., 39.),
                 Align2::RIGHT_CENTER,
-                "正在读取配置",
+                tr::reading_settings(),
                 13.,
                 t.muted,
             );
@@ -134,14 +139,14 @@ impl View<'_> {
                 at(a, 422., 21., 108., 36.),
                 Icon::History,
                 Action::Shortcut(Button::Refresh),
-                "重新检测",
+                tr::refresh(),
             );
         }
 
         let rows = at(a, 24., 76., 560., 264.);
         round_rect(&p, rows, 13, t.inset, t.divider);
         let mut first_conflict = None;
-        for (i, (&label, icon_id)) in LABELS.iter().zip(ICONS).enumerate() {
+        for (i, (&label, icon_id)) in labels().iter().zip(ICONS).enumerate() {
             let row = at(rows.min, 0., i as f32 * 44., rows.width(), 44.);
             let center = row.left_center();
             if i > 0 {
@@ -185,7 +190,7 @@ impl View<'_> {
                     &p,
                     center + vec2(217., 0.),
                     Align2::RIGHT_CENTER,
-                    "冲突",
+                    tr::conflict(),
                     12.,
                     ink,
                 );
@@ -205,7 +210,7 @@ impl View<'_> {
                     &p,
                     keybox.center(),
                     Align2::CENTER_CENTER,
-                    "请按下组合键…",
+                    tr::press_keys(),
                     14.,
                     t.text,
                 );
@@ -220,7 +225,7 @@ impl View<'_> {
                         &p,
                         keybox.center(),
                         Align2::CENTER_CENTER,
-                        if over { "点击录入" } else { "未设置" },
+                        if over { tr::record() } else { tr::unassigned() },
                         13.,
                         if over { t.text } else { t.muted },
                     );
@@ -231,7 +236,7 @@ impl View<'_> {
                     at(row.min, 521., 6., 32., 32.),
                     Icon::Close,
                     Action::Shortcut(Button::Clear(i)),
-                    "清除这项绑定",
+                    tr::clear_binding(),
                     false,
                 );
             }
@@ -240,12 +245,9 @@ impl View<'_> {
         let (message, error) = if let Some(pair) = &keys.message {
             pair.clone()
         } else if busy {
-            ("正在检查快捷键设置…".to_owned(), false)
+            (tr::checking_keys().to_owned(), false)
         } else if keys.recording.is_some() {
-            (
-                "按 Esc 取消，退格清除。15 秒后自动结束录入。".to_owned(),
-                false,
-            )
+            (tr::record_hint().to_owned(), false)
         } else if let Some(conflict) = first_conflict {
             (conflict, true)
         } else if let Some(r) = &keys.report
@@ -253,19 +255,13 @@ impl View<'_> {
                 .as_ref()
                 .is_some_and(|s| s.executable != r.executable)
         {
-            ("启动路径已改变，请检查并应用新路径。".to_owned(), false)
+            (tr::path_changed().to_owned(), false)
         } else if keys.draft.count() == 0 {
-            (
-                "请设置一个快捷键，或点“停用”移除已启用的绑定。".to_owned(),
-                false,
-            )
+            (tr::set_or_disable().to_owned(), false)
         } else if enabled && keys.current() != keys.report.as_ref().unwrap().enabled {
-            ("更改尚未生效，请检查后应用。".to_owned(), false)
+            (tr::changes_pending().to_owned(), false)
         } else {
-            (
-                "点击右侧键位录入组合键。全局按键会优先于应用内快捷键。".to_owned(),
-                false,
-            )
+            (tr::key_hint().to_owned(), false)
         };
         let color = if error { t.danger } else { t.muted };
         let galley = p.layout(message, FontId::proportional(13.), color, 548.);
@@ -278,14 +274,14 @@ impl View<'_> {
         self.shortcut_button(
             at(a, 24., 411., 98., 39.),
             Button::Recommended,
-            "推荐键位",
+            tr::recommended(),
             false,
             editable,
         );
         self.shortcut_button(
             at(a, 130., 411., 106., 39.),
             Button::Classic,
-            "F1 / F3 方案",
+            tr::classic(),
             false,
             editable,
         );
@@ -293,7 +289,7 @@ impl View<'_> {
             self.shortcut_button(
                 at(a, 246., 411., 64., 39.),
                 Button::Disable,
-                "停用",
+                tr::disable(),
                 false,
                 !busy,
             );
@@ -302,9 +298,9 @@ impl View<'_> {
             at(a, 451., 411., 133., 39.),
             Button::Review,
             if enabled {
-                "检查更改"
+                tr::review_changes()
             } else {
-                "检查并启用"
+                tr::review_enable()
             },
             true,
             keys.can_apply(),
@@ -353,28 +349,28 @@ impl View<'_> {
         let p = self.p.clone();
         let (title, label, _linux_desc): (&str, &str, &str) = match op {
             Review::Enable => (
-                "确认启用全局快捷键",
-                "确认启用",
-                "首次启用会备份主配置，并在开头添加一行可选引用。",
+                tr::confirm_enable_title(),
+                tr::confirm_enable(),
+                tr::niri_enable_hint(),
             ),
             Review::Update => (
-                "确认更新全局快捷键",
-                "应用更改",
-                "只更新 SnapPin 的快捷键文件，其他 niri 配置保持不变。",
+                tr::confirm_update_title(),
+                tr::apply_changes(),
+                tr::niri_update_hint(),
             ),
             Review::Disable => (
-                "确认停用全局快捷键",
-                "确认停用",
-                "移除 SnapPin 的引用和快捷键文件，保留原配置备份。",
+                tr::confirm_disable_title(),
+                tr::confirm_disable(),
+                tr::niri_disable_hint(),
             ),
         };
         #[cfg(target_os = "linux")]
         let desc = _linux_desc;
         #[cfg(not(target_os = "linux"))]
         let desc = match op {
-            Review::Enable => "向系统注册以下组合键。其他程序可能无法继续使用相同按键。",
-            Review::Update => "先检查新键位，注册失败时保留原有快捷键。",
-            Review::Disable => "立即释放以下按键，下次启动时也不会再注册。",
+            Review::Enable => tr::register_hint(),
+            Review::Update => tr::update_hint(),
+            Review::Disable => tr::unregister_hint(),
         };
         bold(
             &p,
@@ -400,12 +396,13 @@ impl View<'_> {
         };
         let grid = at(a, 24., 143., 560., 116.);
         p.rect_filled(grid, 14, t.sub);
-        for (i, (title, key)) in LABELS.iter().zip(&bindings.0).enumerate() {
+        for (i, (title, key)) in labels().iter().zip(&bindings.0).enumerate() {
             let left = grid.min + vec2(15. + (i % 2) as f32 * 277., 21. + (i / 2) as f32 * 37.);
-            text(&p, left, Align2::LEFT_CENTER, title, 13., t.muted);
+            let label = text(&p, left, Align2::LEFT_CENTER, title, 13., t.muted);
             let display = key.as_ref().map(|v| v.display());
             let name = display.as_deref().unwrap_or("—");
-            let size = (152. / (name.len() as f32 * 0.61)).min(12.5);
+            let available = 250. - label.width() - 10.;
+            let size = (available / (name.chars().count() as f32 * 0.61)).min(12.5);
             mono(
                 &p,
                 left + vec2(250., 0.),
@@ -419,12 +416,15 @@ impl View<'_> {
         let child = report.config.with_file_name("snappin-hotkeys.kdl");
         #[cfg(target_os = "linux")]
         let paths = [
-            ("主配置", &report.config),
-            ("按键文件", &child),
-            ("启动程序", executable),
+            (tr::main_config(), &report.config),
+            (tr::key_file(), &child),
+            (tr::launcher(), executable),
         ];
         #[cfg(not(target_os = "linux"))]
-        let paths = [("按键文件", &report.config), ("当前程序", executable)];
+        let paths = [
+            (tr::key_file(), &report.config),
+            (tr::current_app(), executable),
+        ];
         for (i, (name, path)) in paths.into_iter().enumerate() {
             let origin = a + vec2(28., 284. + i as f32 * 26.);
             text(&p, origin, Align2::LEFT_CENTER, name, 13., t.muted);
@@ -452,11 +452,11 @@ impl View<'_> {
             }
         }
         let note = if op == Review::Disable {
-            "停用后仍可使用控制台内的快捷键。"
+            tr::disabled_hint()
         } else if cfg!(target_os = "linux") {
-            "niri 将自动重载。退出 SnapPin 后这些按键仍会启动程序。"
+            tr::niri_reload_hint()
         } else {
-            "快捷键仅在 SnapPin 运行时生效，下次打开时自动恢复。"
+            tr::runtime_hint()
         };
         text(
             &p,
@@ -470,14 +470,14 @@ impl View<'_> {
         self.shortcut_button(
             at(a, 460., 411., 124., 39.),
             Button::Back,
-            "返回修改",
+            tr::revise(),
             false,
             !keys.busy,
         );
         self.shortcut_button(
             at(a, 320., 411., 130., 39.),
             Button::Confirm,
-            if keys.busy { "正在校验…" } else { label },
+            if keys.busy { tr::validating() } else { label },
             true,
             !keys.busy,
         );

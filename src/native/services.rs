@@ -2,6 +2,8 @@
 use super::{Proxy, Signal};
 use crate::{
     app::Picker,
+    i18n::{Locale, tr},
+    ipc::tray_menu,
     shortcuts::Task,
     storage::{self, Done, Work},
 };
@@ -17,29 +19,41 @@ use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 
-pub(super) fn tray(proxy: Proxy) -> Result<TrayIcon> {
+pub(super) struct Tray {
+    _icon: TrayIcon,
+    items: Vec<MenuItem>,
+    locale: Locale,
+}
+
+impl Tray {
+    pub(super) fn refresh_language(&mut self) {
+        let locale = Locale::current();
+        if self.locale != locale {
+            self.locale = locale;
+            for (item, (title, _)) in self.items.iter().zip(tray_menu().into_iter().flatten()) {
+                item.set_text(title);
+            }
+        }
+    }
+}
+
+pub(super) fn tray(proxy: Proxy) -> Result<Tray> {
     let menu = Menu::new();
-    for (name, title) in [
-        ("snip", "截取屏幕"),
-        ("paste", "剪贴板钉图"),
-        ("", ""),
-        ("toggle", "显示或隐藏钉图"),
-        ("restore", "找回全部钉图"),
-        ("unlock", "解除鼠标穿透"),
-        ("", ""),
-        ("hub", "打开控制台"),
-        ("shortcuts", "全局快捷键"),
-        ("quit", "退出 SnapPin"),
-    ] {
-        if name.is_empty() {
-            menu.append(&PredefinedMenuItem::separator())?;
+    let mut items = Vec::new();
+    let mut commands = Vec::new();
+    for entry in tray_menu() {
+        if let Some((title, command)) = entry {
+            let item = MenuItem::new(title, true, None);
+            menu.append(&item)?;
+            commands.push((item.id().clone(), command));
+            items.push(item);
         } else {
-            menu.append(&MenuItem::with_id(name, title, true, None))?;
+            menu.append(&PredefinedMenuItem::separator())?;
         }
     }
     MenuEvent::set_event_handler(Some(Arc::new(move |event| {
-        if let Ok(command) = crate::ipc::parse(&[event.id.0]) {
-            let _ = proxy.send_event(Signal::Command(command));
+        if let Some((_, command)) = commands.iter().find(|(id, _)| *id == event.id) {
+            let _ = proxy.send_event(Signal::Command(command.clone()));
         }
     })));
     let icon = image::imageops::resize(
@@ -48,13 +62,18 @@ pub(super) fn tray(proxy: Proxy) -> Result<TrayIcon> {
         44,
         image::imageops::FilterType::Lanczos3,
     );
-    Ok(TrayIconBuilder::new()
+    let icon = TrayIconBuilder::new()
         .with_tooltip("SnapPin")
         .with_icon(tray_icon::Icon::from_rgba(icon.into_raw(), 44, 44)?)
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(true)
         .with_menu_on_right_click(true)
-        .build()?)
+        .build()?;
+    Ok(Tray {
+        _icon: icon,
+        items,
+        locale: Locale::current(),
+    })
 }
 
 pub(super) fn worker(proxy: Proxy) -> Result<mpsc::SyncSender<Work>> {
@@ -82,30 +101,32 @@ fn execute(proxy: &Proxy, work: Work) -> Result<Done> {
         }
         Work::Shortcuts(task) => shortcuts(proxy, task),
         Work::Copy(image) => {
-            let mut clipboard = Clipboard::new().context("无法打开剪贴板")?;
+            let mut clipboard = Clipboard::new().context(tr::open_clipboard())?;
             let data = ImageData {
                 width: image.width() as usize,
                 height: image.height() as usize,
                 bytes: Cow::Borrowed(image.as_raw()),
             };
-            clipboard.set_image(data).context("无法复制图片")?;
+            clipboard.set_image(data).context(tr::copy_image_failed())?;
             Ok(Done::Copied)
         }
         Work::CopyText(text) => {
-            Clipboard::new()?.set_text(text).context("无法复制文字")?;
+            Clipboard::new()?
+                .set_text(text)
+                .context(tr::copy_text_failed())?;
             Ok(Done::Copied)
         }
         Work::Paste { text_only } => {
-            let mut clipboard = Clipboard::new().context("无法打开剪贴板")?;
+            let mut clipboard = Clipboard::new().context(tr::open_clipboard())?;
             if !text_only && let Ok(data) = clipboard.get_image() {
                 let (w, h) = (u32::try_from(data.width)?, u32::try_from(data.height)?);
                 crate::desktop::check_size(w, h)?;
                 let image = image::RgbaImage::from_raw(w, h, data.bytes.into_owned())
-                    .context("剪贴板图片数据无效")?;
+                    .context(tr::bad_clipboard_image())?;
                 return Ok(Done::Opened(Arc::new(image)));
             }
-            let text = clipboard.get_text().context("请先复制图片、文字或色值")?;
-            ensure!(text.len() <= 128 * 1024, "剪贴板文字过长");
+            let text = clipboard.get_text().context(tr::copy_first())?;
+            ensure!(text.len() <= 128 * 1024, tr::clipboard_text_limit());
             Ok(Done::Text(text, text_only))
         }
     }
@@ -117,7 +138,7 @@ fn shortcuts(proxy: &Proxy, task: Task) -> Result<Done> {
     let (tx, rx) = mpsc::sync_channel(1);
     proxy
         .send_event(Signal::Hotkeys(task, tx))
-        .map_err(|_| anyhow::anyhow!("程序正在退出"))?;
+        .map_err(|_| anyhow::anyhow!(tr::exiting()))?;
     Ok(Done::Shortcuts(Box::new(rx.recv()?)))
 }
 
@@ -128,11 +149,11 @@ pub(super) fn pick(kind: Picker, dir: PathBuf, proxy: Proxy) -> Result<()> {
             let dialog = rfd::FileDialog::new();
             let selected = match kind {
                 Picker::Image => dialog
-                    .set_title("选择要钉住的图片")
-                    .add_filter("图片", &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
+                    .set_title(tr::choose_image())
+                    .add_filter(tr::images(), &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
                     .pick_file(),
                 Picker::Directory => {
-                    let mut dialog = dialog.set_title("选择 SnapPin 截图保存目录");
+                    let mut dialog = dialog.set_title(tr::choose_dir());
                     if dir.is_dir() {
                         dialog = dialog.set_directory(dir)
                     }

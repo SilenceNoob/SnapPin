@@ -1,6 +1,7 @@
 //! Win32 uses physical desktop pixels, including negative monitor origins.
 //! A common UI scale keeps adjacent edges identical across mixed-DPI displays.
 use super::Snapshot;
+use crate::i18n::tr;
 use crate::{
     desktop::{Desktop, Frame, Screen, check_size},
     raster::Layer,
@@ -85,12 +86,9 @@ pub fn cursor() -> Option<Pos2> {
 
 pub fn doctor() -> Result<()> {
     let count = unsafe { GetSystemMetrics(SM_CMONITORS) };
-    ensure!(count > 0, "找不到连接的显示器");
-    println!(
-        "Windows · Win32 / GDI · {count} 个显示器 · 系统缩放 {:.0}%",
-        scale() * 100.
-    );
-    println!("分层窗口与桌面截图可用。未读取屏幕或剪贴板内容。");
+    ensure!(count > 0, tr::disconnected());
+    println!("{}", tr::windows_info(count, scale() * 100.));
+    println!("{}", tr::windows_ready());
     Ok(())
 }
 
@@ -123,17 +121,17 @@ impl Bitmap {
         // selected bitmap are owned by this object, on this thread only.
         unsafe {
             let dc = CreateCompatibleDC(null_mut());
-            ensure!(!dc.is_null(), "无法创建图像设备");
+            ensure!(!dc.is_null(), tr::device_failed());
             let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut pixels, null_mut(), 0);
             if bitmap.is_null() {
                 DeleteDC(dc);
-                anyhow::bail!("无法分配位图 {w} × {h}");
+                anyhow::bail!(tr::bitmap_size(w, h));
             }
             let previous = SelectObject(dc, bitmap);
             if previous.is_null() {
                 DeleteObject(bitmap);
                 DeleteDC(dc);
-                anyhow::bail!("无法初始化位图");
+                anyhow::bail!(tr::init_bitmap());
             }
             Ok(Self {
                 dc,
@@ -273,7 +271,7 @@ pub fn capture(screens: Vec<Screen>, pointer: bool, smart: bool) -> Result<Snaps
         // including other applications' layered windows, then release it.
         unsafe {
             let source = GetDC(null_mut());
-            ensure!(!source.is_null(), "无法读取当前桌面");
+            ensure!(!source.is_null(), tr::read_desktop());
             let ok = BitBlt(
                 image.dc,
                 0,
@@ -286,7 +284,7 @@ pub fn capture(screens: Vec<Screen>, pointer: bool, smart: bool) -> Result<Snaps
                 SRCCOPY | CAPTUREBLT,
             );
             ReleaseDC(null_mut(), source);
-            ensure!(ok != 0, "无法捕获当前显示器");
+            ensure!(ok != 0, tr::capture_display());
         }
         if pointer {
             draw_cursor(image.dc, at);
@@ -296,7 +294,7 @@ pub fn capture(screens: Vec<Screen>, pointer: bool, smart: bool) -> Result<Snaps
             rgba.swap(0, 2);
             rgba[3] = 255;
         }
-        let pixels = image::RgbaImage::from_raw(w, h, pixels).context("屏幕像素无效")?;
+        let pixels = image::RgbaImage::from_raw(w, h, pixels).context(tr::bad_pixels())?;
         frames.push(Frame {
             screen,
             pixels: Arc::new(pixels),
@@ -322,7 +320,7 @@ pub struct Surface {
 impl Surface {
     pub fn new(window: &Window, interactive: bool) -> Result<Self> {
         let RawWindowHandle::Win32(handle) = window.window_handle()?.as_raw() else {
-            anyhow::bail!("无效的窗口句柄")
+            anyhow::bail!(tr::bad_window())
         };
         let hwnd = handle.hwnd.get() as HWND;
         // SAFETY: winit owns this HWND and keeps it alive until after Surface.
@@ -385,7 +383,7 @@ impl Surface {
                 ULW_ALPHA,
             ) == 0
             {
-                return Err(std::io::Error::last_os_error()).context("无法显示透明窗口");
+                return Err(std::io::Error::last_os_error()).context(tr::transparent_failed());
             }
             if !self.visible {
                 SetWindowPos(

@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use ab_glyph::{Font, FontArc, FontVec};
 use egui::{Context, FontData, FontDefinitions, FontFamily};
 use std::{fs, sync::Arc};
@@ -95,13 +96,11 @@ pub fn cjk_face() -> Option<(FontData, FontArc)> {
             let font = as_font(&data)?;
             (font.glyph_id('图').0 != 0).then_some((data, font))
         });
-    #[cfg(any(windows, target_os = "macos"))]
-    let system = system.or_else(|| {
+    system.or_else(|| {
         let face = FontData::from_static(include_bytes!("../assets/zh-ui.otf"));
         let font = as_font(&face)?;
         Some((face, font))
-    });
-    system
+    })
 }
 
 impl Fonts {
@@ -117,7 +116,7 @@ impl Fonts {
             font
         });
         if cjk.is_none() {
-            eprintln!("SnapPin: install fontconfig and a Chinese font such as noto-fonts-cjk");
+            eprintln!("SnapPin · {}", tr::missing_font());
         }
         let mut heading = defs.families[&FontFamily::Proportional].clone();
         for (name, pattern) in [
@@ -270,11 +269,8 @@ pub fn into_rgba(canvas: Pixmap) -> image::RgbaImage {
 impl Fonts {
     pub fn note(&self, text: &str) -> anyhow::Result<image::RgbaImage> {
         let text = text.trim().replace('\t', "    ").replace("\r\n", "\n");
-        anyhow::ensure!(!text.is_empty(), "剪贴板中没有可显示的内容");
-        anyhow::ensure!(
-            text.chars().count() <= 8192,
-            "文字过长，请选择 8192 个字符以内的内容"
-        );
+        anyhow::ensure!(!text.is_empty(), tr::empty_clipboard());
+        anyhow::ensure!(text.chars().count() <= 8192, tr::text_limit());
         if let Some(rgb) = parse_color(&text) {
             let mut pm = Pixmap::new(384, 232).unwrap();
             pm.fill(tiny_skia::Color::from_rgba8(rgb[0], rgb[1], rgb[2], 255));
@@ -296,12 +292,12 @@ impl Fonts {
         }
         let wrapped = self.wrap(&text, 26., 820.);
         let size = self.measure(&wrapped, 26.);
-        anyhow::ensure!(size.y <= 5400., "文字行数过多，请分段钉图");
+        anyhow::ensure!(size.y <= 5400., tr::too_many_lines());
         let mut pm = Pixmap::new(
             size.x.ceil().max(52.) as u32 + 60,
             size.y.ceil() as u32 + 46,
         )
-        .ok_or_else(|| anyhow::anyhow!("无法创建文字图像"))?;
+        .ok_or_else(|| anyhow::anyhow!(tr::note_failed()))?;
         pm.fill(tiny_skia::Color::from_rgba8(255, 249, 220, 255));
         self.draw(&mut pm, egui::pos2(30., 23.), &wrapped, 26., [47, 45, 40]);
         Ok(into_rgba(pm))
@@ -311,6 +307,21 @@ impl Fonts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bundled_font_covers_chinese_ui_on_every_platform() {
+        let font =
+            ab_glyph::FontRef::try_from_slice(include_bytes!("../assets/zh-ui.otf")).unwrap();
+        let source = concat!(include_str!("i18n.rs"), include_str!("i18n/tr.rs"));
+        for c in source.chars().filter(|c| {
+            matches!(
+                c,
+                '\u{4e00}'..='\u{9fff}' | '。' | '，' | '、' | '（' | '）' | '「' | '」'
+            )
+        }) {
+            assert_ne!(font.glyph_id(c).0, 0, "Missing UI glyph {c}");
+        }
+    }
+
     #[test]
     fn accepts_only_valid_colors() {
         assert_eq!(parse_color("#FA3"), Some([255, 170, 51]));

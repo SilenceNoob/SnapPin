@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::tr;
 use crate::{
     app::Finish,
     desktop::Frame,
@@ -93,7 +94,7 @@ impl View<'_> {
                     let size = draft.style.font_size();
                     let placeholder = draft.text.is_empty() && e.preedit.is_empty();
                     let label = if placeholder {
-                        "输入文字…"
+                        tr::enter_text()
                     } else {
                         &draft.text
                     };
@@ -186,10 +187,12 @@ impl View<'_> {
         }
         let magnify = self.app.settings.magnifier
             && (selected.is_none() || matches!(e.drag, Some(Drag::Create(..) | Drag::Resize(..))));
-        if magnify && let Some(f) = e.desktop.frame_at(e.cursor) {
+        let lens = if magnify && let Some(f) = e.desktop.frame_at(e.cursor) {
             cursor = CursorIcon::None;
-            self.magnifier(e, f, cursor_screen);
-        }
+            self.magnifier(e, f, cursor_screen)
+        } else {
+            Rect::NOTHING
+        };
         p.ctx().set_cursor_icon(cursor);
         if let Some(r) = selected {
             if e.drag.is_none() {
@@ -198,15 +201,29 @@ impl View<'_> {
             }
         } else if e.drag.is_none() {
             let note = if e.candidate().is_some() {
-                "拖动框选  ·  单击选窗口  ·  C 取色  ·  Esc 取消"
+                tr::select_hint()
             } else {
-                "拖动框选  ·  Ctrl + A 全屏  ·  C 取色  ·  Esc 取消"
+                tr::select_full_hint()
             };
-            let mut center = cursor_screen.center_bottom() - vec2(0., 57.);
-            if center.distance(e.cursor) < 240. {
-                center.y = cursor_screen.top() + 56.
-            }
-            let pill = Rect::from_center_size(center, vec2(374., 42.));
+            let note = p.layout(
+                local_hint(note).into_owned(),
+                FontId::proportional(14.),
+                self.t.text,
+                (cursor_screen.width() - 80.).max(80.),
+            );
+            let size = note.size() + vec2(60., 24.);
+            // A translated hint may wrap. Keep both the sampled pixel and
+            // magnifier unobstructed even on a small logical display.
+            let offset = vec2(0., (size.y / 2. + 8.).max(56.));
+            let Some(pill) = [
+                cursor_screen.center_bottom() - offset,
+                cursor_screen.center_top() + offset,
+            ]
+            .into_iter()
+            .map(|center| Rect::from_center_size(center, size))
+            .find(|r| !r.expand(48.).contains(e.cursor) && !r.expand(8.).intersects(lens)) else {
+                return;
+            };
             shadow(&p, pill, 14, 18);
             round_rect(&p, pill, 14, self.t.bg, self.t.border);
             icon(
@@ -216,18 +233,11 @@ impl View<'_> {
                 19.,
                 self.t.icon,
             );
-            text(
-                &p,
-                center + vec2(13., 0.),
-                Align2::CENTER_CENTER,
-                local_hint(note),
-                14.,
-                self.t.text,
-            );
+            p.galley(pill.min + vec2(42., 12.), note, self.t.text);
         }
     }
 
-    fn magnifier(&self, e: &Editor, f: &Frame, screen: Rect) {
+    fn magnifier(&self, e: &Editor, f: &Frame, screen: Rect) -> Rect {
         let p = &self.p;
         let point = f.screen.to_pixel(e.cursor);
         let (x, y) = (point.x.floor() as i32, point.y.floor() as i32);
@@ -297,6 +307,7 @@ impl View<'_> {
             p.rect_filled(badge, 5, C::from_black_alpha(187));
             mono(p, badge.center(), Align2::CENTER_CENTER, coord, 11., WHITE);
         }
+        lens
     }
 
     fn paint_mark(&self, p: &Painter, m: &Mark) {
@@ -405,7 +416,7 @@ impl View<'_> {
             p.rect_filled(swatch, 8, t.hover);
         }
         if over {
-            self.tip = Some((swatch, "颜色与线宽  Tab".into()))
+            self.tip = Some((swatch, tr::palette().into()))
         }
         let [red, green, blue] = e.style.rgb;
         p.circle(swatch.center(), 9., rgb(red, green, blue), (1.5, t.text));
@@ -426,7 +437,7 @@ impl View<'_> {
                 } else {
                     Action::Block
                 },
-                "撤销  Ctrl + Z",
+                tr::undo(),
             ),
             (
                 41.,
@@ -436,14 +447,14 @@ impl View<'_> {
                 } else {
                     Action::Block
                 },
-                "重做  Ctrl + Y",
+                tr::redo(),
             ),
-            (79., Icon::Close, Action::Dismiss, "取消  Esc"),
+            (79., Icon::Close, Action::Dismiss, tr::cancel()),
             (
                 113.,
                 Icon::Save,
                 Action::Done(Finish::Save),
-                "保存 PNG  Ctrl + S",
+                tr::save_png_key(),
             ),
         ] {
             self.button(at(a, x, 0., 34., 34.), ic, action, hint, false);
@@ -454,11 +465,11 @@ impl View<'_> {
                 153.,
                 Finish::Pin,
                 if editing { Icon::Check } else { Icon::Pin },
-                if editing { "应用" } else { "钉住" },
+                if editing { tr::apply() } else { tr::pin() },
                 if editing {
-                    "应用到钉图  Enter"
+                    tr::apply_key()
                 } else {
-                    "钉在屏幕  Ctrl + T"
+                    tr::pin_key()
                 },
                 editing,
             ),
@@ -466,8 +477,8 @@ impl View<'_> {
                 237.,
                 Finish::Copy,
                 Icon::Copy,
-                "复制",
-                "复制  Ctrl + C",
+                tr::copy(),
+                tr::copy_key(),
                 !editing,
             ),
         ] {
@@ -526,7 +537,7 @@ impl View<'_> {
                 }
                 p.circle_filled(square.center(), w as f32 * 0.6 + 0.65, t.text);
                 if over {
-                    self.tip = Some((square, format!("粗细 {w} · 滚轮微调")))
+                    self.tip = Some((square, tr::width_hint(w)))
                 }
             }
         }

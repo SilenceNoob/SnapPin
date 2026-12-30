@@ -1,7 +1,8 @@
 //! Global shortcuts on niri >= 25.11. The application owns one optional
 //! include. Placing it first also gives future user bindings precedence.
 //! Inspecting the settings page and recording chords are strictly read-only.
-use crate::shortcuts::{Bindings, COMMANDS, Chord, Installed, LABELS, Report, Task};
+use crate::i18n::{Locale, tr};
+use crate::shortcuts::{Bindings, COMMANDS, Chord, Installed, Report, Task};
 use anyhow::{Context, Result, bail, ensure};
 use kdl::{KdlDocument, KdlValue};
 use std::{
@@ -26,40 +27,39 @@ pub fn inspect() -> Result<Report> {
 }
 
 pub fn run(task: Task) -> Result<Report> {
-    ensure!(
-        super::niri::present(),
-        "需要运行中的 niri 会话，当前不会修改桌面"
-    );
+    ensure!(super::niri::present(), tr::niri_required());
     let root = std::env::var_os("NIRI_CONFIG")
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .or_else(|| dirs::config_dir().map(|d| d.join("niri/config.kdl")))
-        .context("找不到 niri 配置目录")?;
+        .context(tr::niri_no_dir())?;
     let config = std::path::absolute(root)?;
     let executable = std::env::current_exe()?;
     match task {
         Task::Inspect => Ok(snapshot(&config, &executable)?.report),
         Task::Change(request) => {
-            ensure!(request.config == config, "配置路径已改变，请重新检测");
+            ensure!(request.config == config, tr::config_changed());
             change(&config, &executable, request.expected, request.wanted)
         }
     }
 }
 
 fn encode(state: &Installed) -> Result<String> {
-    let path = state
-        .executable
-        .to_str()
-        .context("程序路径需要使用 UTF-8")?;
+    encode_for(state, Locale::current())
+}
+
+fn encode_for(state: &Installed, locale: Locale) -> Result<String> {
+    let labels = tr::shortcut_labels(locale);
+    let path = state.executable.to_str().context(tr::path_encoding())?;
     ensure!(
         state.executable.is_absolute() && !path.chars().any(char::is_control),
-        "程序路径不适合作为快捷键目标"
+        tr::bad_path()
     );
     let quoted = KdlValue::String(path.to_owned());
     let mut text = format!("{MARKER}binds {{\n");
     for (i, key) in state.bindings.0.iter().enumerate() {
         if let Some(key) = key {
-            text.push_str(&format!("    {} repeat=false hotkey-overlay-title=\"SnapPin · {}\" {{ spawn {quoted} \"{}\"; }}\n",key.name(),LABELS[i],COMMANDS[i]));
+            text.push_str(&format!("    {} repeat=false hotkey-overlay-title=\"SnapPin · {}\" {{ spawn {quoted} \"{}\"; }}\n",key.name(),labels[i],COMMANDS[i]));
         }
     }
     text.push_str("}\n");
@@ -70,50 +70,55 @@ fn decode(text: &str) -> Result<Installed> {
     let doc = text
         .parse::<KdlDocument>()
         .ok()
-        .context("快捷键文件无法解析")?;
+        .context(tr::bad_shortcut_file())?;
     let mut keys = Bindings::default();
     let mut exe = None;
     for item in doc
         .get("binds")
         .and_then(|n| n.children())
-        .context("缺少快捷键")?
+        .context(tr::missing_shortcut())?
         .nodes()
     {
         let action = item
             .children()
             .and_then(|d| d.get("spawn"))
-            .context("操作无效")?;
+            .context(tr::invalid_action())?;
         let arg = |i: usize| {
             action
                 .get(i)
                 .and_then(|e| e.value().as_string())
-                .context("命令无效")
+                .context(tr::invalid_command())
         };
         let file = PathBuf::from(arg(0)?);
         let cmd = arg(1)?;
         let slot = COMMANDS
             .iter()
             .position(|&s| s == cmd)
-            .context("操作无效")?;
+            .context(tr::invalid_action())?;
         keys.0[slot] = Some(Chord::parse(item.name().value())?);
         exe = Some(file);
     }
     let state = Installed {
-        executable: exe.context("缺少快捷键程序路径")?,
+        executable: exe.context(tr::missing_executable())?,
         bindings: keys,
     };
-    ensure!(text == encode(&state)?, "快捷键文件已被手动编辑");
+    // Accept only exact SnapPin output in either language, including files
+    // written before the language preference was introduced.
+    ensure!(
+        text == encode_for(&state, Locale::Zh)? || text == encode_for(&state, Locale::En)?,
+        tr::modified_shortcuts()
+    );
     Ok(state)
 }
 
 fn read(path: &Path) -> Result<String> {
-    ensure!(path.is_file(), "无法读取配置文件 {}", file_label(path));
-    let f = File::open(path).with_context(|| format!("无法打开 {}", file_label(path)))?;
+    ensure!(path.is_file(), tr::read_config(file_label(path)));
+    let f = File::open(path).with_context(|| tr::open_file(file_label(path)))?;
     let mut text = String::new();
     f.take(MAX_FILE + 1)
         .read_to_string(&mut text)
-        .context("无法读取 UTF-8 配置")?;
-    ensure!(text.len() as u64 <= MAX_FILE, "配置文件过大");
+        .context(tr::config_encoding())?;
+    ensure!(text.len() as u64 <= MAX_FILE, tr::config_too_large());
     Ok(text)
 }
 
@@ -125,12 +130,10 @@ fn file_label(path: &Path) -> String {
 }
 
 fn check_file(path: &Path) -> Result<()> {
-    let meta = fs::symlink_metadata(path)
-        .with_context(|| format!("找不到 {}，请检查 NIRI_CONFIG", file_label(path)))?;
+    let meta = fs::symlink_metadata(path).with_context(|| tr::config_missing(file_label(path)))?;
     ensure!(
         meta.is_file() && meta.nlink() == 1 && meta.uid() == rustix::process::getuid().as_raw(),
-        "{} 不是当前用户的独立普通文件，已停止写入",
-        file_label(path)
+        tr::unsafe_file(file_label(path))
     );
     Ok(())
 }
@@ -147,11 +150,11 @@ impl Scanner {
         self.bytes += content.len();
         ensure!(
             depth < 24 && self.seen.len() < 256 && self.bytes < 16 * 1024 * 1024,
-            "niri 引用文件过多或过大"
+            tr::includes_limit()
         );
         let doc = content
             .parse::<KdlDocument>()
-            .map_err(|_| anyhow::anyhow!("无法解析 {}，请先检查 niri 配置", file_label(path)))?;
+            .map_err(|_| anyhow::anyhow!(tr::parse_config(file_label(path))))?;
         for node in doc.nodes() {
             match node.name().value() {
                 "binds" => {
@@ -181,11 +184,11 @@ impl Scanner {
                     let value = node
                         .get(0)
                         .and_then(|e| e.value().as_string())
-                        .context("无法识别 niri 的 include 路径")?;
+                        .context(tr::bad_include())?;
                     let child = if let Some(suffix) = value.strip_prefix("~/") {
-                        dirs::home_dir().context("无法确定主目录")?.join(suffix)
+                        dirs::home_dir().context(tr::no_home())?.join(suffix)
                     } else {
-                        path.parent().context("配置目录无效")?.join(value)
+                        path.parent().context(tr::bad_config_dir())?.join(value)
                     };
                     let same = child == managed
                         || (child.file_name() == managed.file_name()
@@ -194,7 +197,7 @@ impl Scanner {
                         || (managed.exists()
                             && child.exists()
                             && child.canonicalize()? == managed.canonicalize()?);
-                    ensure!(!same, "发现未托管的 snappin-hotkeys.kdl 引用，未修改文件");
+                    ensure!(!same, tr::unmanaged_include());
                     let optional = node
                         .get("optional")
                         .and_then(|n| n.value().as_bool())
@@ -230,7 +233,7 @@ fn unlinked(root: &str) -> Result<(String, bool)> {
     }
     let doc = root
         .parse::<KdlDocument>()
-        .map_err(|_| anyhow::anyhow!("无法解析 niri 主配置"))?;
+        .map_err(|_| anyhow::anyhow!(tr::bad_niri_config()))?;
     let mut found = None;
     for node in doc.nodes() {
         let off = node.name().span().offset();
@@ -238,7 +241,7 @@ fn unlinked(root: &str) -> Result<(String, bool)> {
             && (off == 0 || root[..off].ends_with('\n'))
             && root[off..].starts_with(LINK)
         {
-            ensure!(found.is_none(), "发现多处 SnapPin 引用，请检查配置");
+            ensure!(found.is_none(), tr::duplicate_include());
             found = Some(off);
         }
     }
@@ -255,7 +258,7 @@ fn snapshot(config: &Path, exe: &Path) -> Result<Snapshot> {
             config.file_name().and_then(|s| s.to_str()),
             Some(FILE | BACKUP)
         ),
-        "主配置不能与快捷键文件或备份重名"
+        tr::same_path()
     );
     let root = read(config)?;
     let child_path = config.with_file_name(FILE);
@@ -268,15 +271,12 @@ fn snapshot(config: &Path, exe: &Path) -> Result<Snapshot> {
     } else {
         None
     };
-    ensure!(
-        linked == child.is_some(),
-        "SnapPin 引用与快捷键文件不匹配，已保留原文件"
-    );
+    ensure!(linked == child.is_some(), tr::mismatch());
     let enabled = child
         .as_deref()
         .map(decode)
         .transpose()
-        .map_err(|_| anyhow::anyhow!("快捷键文件已被外部修改，已保留原文件"))?;
+        .map_err(|_| anyhow::anyhow!(tr::external_changes()))?;
     let report = Report {
         config: config.to_owned(),
         executable: exe.to_owned(),
@@ -294,8 +294,9 @@ fn temp(dir: &Path, content: &str) -> Result<NamedTempFile> {
     let mut f = tempfile::Builder::new()
         .prefix(".snappin-")
         .tempfile_in(dir)
-        .context("无法在 niri 目录创建临时文件")?;
-    f.write_all(content.as_bytes()).context("无法写入配置")?;
+        .context(tr::temp_failed())?;
+    f.write_all(content.as_bytes())
+        .context(tr::write_config())?;
     f.as_file().sync_all()?;
     Ok(f)
 }
@@ -317,32 +318,29 @@ fn validate(dir: &Path, user: &str, next: Option<&str>) -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .context("找不到 niri，无法校验配置")?;
+        .context(tr::no_niri())?;
     let until = Instant::now() + Duration::from_secs(5);
     loop {
         if let Some(status) = check.try_wait()? {
-            ensure!(
-                status.success(),
-                "niri 配置校验失败，未应用更改。请先运行 niri validate"
-            );
+            ensure!(status.success(), tr::validation_failed());
             return Ok(());
         }
         if Instant::now() >= until {
             let _ = check.kill();
             let _ = check.wait();
-            bail!("niri 校验超时，未应用更改")
+            bail!(tr::validation_timeout())
         }
         std::thread::sleep(Duration::from_millis(15));
     }
 }
 
 fn replace(path: &Path, expected: &str, new: &str) -> Result<()> {
-    let tmp = temp(path.parent().context("配置目录无效")?, new)?;
+    let tmp = temp(path.parent().context(tr::bad_config_dir())?, new)?;
     check_file(path)?;
     tmp.as_file()
         .set_permissions(fs::metadata(path)?.permissions())?;
-    ensure!(read(path)? == expected, "文件在校验后已改变，请重新检测");
-    tmp.persist(path).context("无法原子替换配置文件")?;
+    ensure!(read(path)? == expected, tr::stale_config());
+    tmp.persist(path).context(tr::atomic_failed())?;
     Ok(())
 }
 
@@ -352,18 +350,15 @@ fn change(
     expected: Option<Installed>,
     wanted: Option<Installed>,
 ) -> Result<Report> {
-    let dir = config.parent().context("配置目录无效")?;
+    let dir = config.parent().context(tr::bad_config_dir())?;
     let lock = File::open(dir)?;
-    lock.try_lock().context("有其他程序正在更新 niri 快捷键")?;
+    lock.try_lock().context(tr::locked())?;
     let before = snapshot(config, exe)?;
-    ensure!(
-        before.report.enabled == expected,
-        "快捷键已在别处改变，请重新打开设置"
-    );
+    ensure!(before.report.enabled == expected, tr::changed_elsewhere());
     if let Some(next) = &wanted {
         ensure!(
             next.executable == exe && exe.is_file(),
-            "程序位置已改变，请重启 SnapPin"
+            tr::executable_moved()
         );
         next.bindings.check(&before.report.used)?;
     }
@@ -375,7 +370,7 @@ fn change(
         latest.root == before.root
             && latest.child == before.child
             && latest.report.used == before.report.used,
-        "配置在校验期间发生变化，请重新检测"
+        tr::changed_during_check()
     );
     let path = config.with_file_name(FILE);
     match (before.child.as_deref(), next.as_deref()) {
@@ -386,11 +381,11 @@ fn change(
             } else {
                 temp(dir, &user)?
                     .persist_noclobber(backup)
-                    .context("无法保存原配置备份")?;
+                    .context(tr::backup_failed())?;
             }
             temp(dir, content)?
                 .persist_noclobber(&path)
-                .context("无法创建 SnapPin 快捷键文件")?;
+                .context(tr::create_shortcuts())?;
             if let Err(err) = replace(config, &user, &format!("{LINK}{user}")) {
                 if read(&path).is_ok_and(|now| now == content) {
                     let _ = fs::remove_file(&path);
@@ -402,12 +397,12 @@ fn change(
         (Some(content), None) => {
             replace(config, &before.root, &user)?;
             if read(&path).is_ok_and(|now| now == content) {
-                fs::remove_file(&path).context("快捷键已停用，旧文件无法删除")?;
+                fs::remove_file(&path).context(tr::delete_failed())?;
             } else {
-                bail!("快捷键已停用，已保留外部修改的快捷键文件")
+                bail!(tr::keep_edited())
             }
         }
-        (None, None) => bail!("没有已启用的全局快捷键"),
+        (None, None) => bail!(tr::already_disabled()),
     }
     Ok(snapshot(config, exe)?.report)
 }
@@ -422,6 +417,19 @@ mod tests {
             executable: PathBuf::from("/tmp/截图 with \"quotes\" and \\slash/snappin"),
             bindings: Bindings::classic(),
         }
+    }
+
+    #[test]
+    fn managed_files_survive_language_changes_without_loosening_validation() {
+        let state = installed();
+        let chinese = encode_for(&state, Locale::Zh).unwrap();
+        let english = encode_for(&state, Locale::En).unwrap();
+        assert!(chinese.contains("SnapPin · 截取屏幕"));
+        assert!(english.contains("SnapPin · Capture"));
+        assert_eq!(decode(&chinese).unwrap(), state);
+        assert_eq!(decode(&english).unwrap(), state);
+        assert!(decode(&chinese.replace("截取屏幕", "Capture")).is_err());
+        assert!(decode(&english.replace("Capture", "Edited")).is_err());
     }
 
     #[test]

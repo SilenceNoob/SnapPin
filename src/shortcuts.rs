@@ -1,5 +1,6 @@
 //! User-facing global shortcuts. A draft never reaches the desktop until the
 //! user reviews the exact changes and clicks the confirmation button.
+use crate::i18n::tr;
 use std::{
     collections::BTreeMap,
     path::PathBuf,
@@ -10,14 +11,9 @@ use anyhow::{Result, ensure};
 
 pub const COUNT: usize = 6;
 pub const COMMANDS: [&str; COUNT] = ["snip", "paste", "toggle", "restore", "hub", "unlock"];
-pub const LABELS: [&str; COUNT] = [
-    "截取屏幕",
-    "剪贴板钉图",
-    "显示或隐藏全部",
-    "找回全部钉图",
-    "打开控制台",
-    "解除鼠标穿透",
-];
+pub fn labels() -> [&'static str; COUNT] {
+    tr::shortcut_labels(crate::i18n::Locale::current())
+}
 
 /// Normalized chord. The only constructor accepts a fixed vocabulary.
 /// This is also the vocabulary used when scanning existing bindings.
@@ -48,7 +44,7 @@ impl Chord {
                 #[cfg(target_os = "macos")]
                 "opt" | "option" => 2,
                 "shift" => 3,
-                _ => anyhow::bail!("不支持的修饰键"),
+                _ => anyhow::bail!(tr::bad_modifier()),
             };
             modifiers[index] = true;
         }
@@ -90,11 +86,11 @@ impl Chord {
             "COMMA" => "comma",
             "PERIOD" => "period",
             k if function || (k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric()) => k,
-            _ => anyhow::bail!("请使用字母、数字、功能键或 Print 等常用键"),
+            _ => anyhow::bail!(tr::bad_key()),
         };
         ensure!(
             function || matches!(key, "Print" | "Pause") || modifiers[..3].contains(&true),
-            "普通键请搭配 Ctrl、Alt 或 Super，避免影响日常输入"
+            tr::key_needs_modifier()
         );
         label.push_str(key);
         Ok(Self(label))
@@ -142,13 +138,13 @@ impl Bindings {
             .enumerate()
             .find(|(n, c)| *n != i && c.as_ref() == Some(chord))
         {
-            return Some(format!("与“{}”重复", LABELS[other]));
+            return Some(tr::duplicate_key(labels()[other]));
         }
-        used.get(chord).map(|file| format!("已被 {file} 占用"))
+        used.get(chord).map(tr::key_taken)
     }
     pub fn check(&self, used: &BTreeMap<Chord, String>) -> Result<()> {
-        ensure!(self.count() > 0, "请至少选择一个快捷键");
-        for (i, label) in LABELS.into_iter().enumerate() {
+        ensure!(self.count() > 0, tr::need_key());
+        for (i, label) in labels().into_iter().enumerate() {
             if let Some(reason) = self.conflict(i, used) {
                 anyhow::bail!("{label} · {reason}");
             }
@@ -239,7 +235,7 @@ impl Shortcuts {
     pub fn expire(&mut self) -> bool {
         if self.deadline.is_some_and(|d| Instant::now() >= d) {
             self.stop_recording();
-            self.message = Some(("录入超时，原键位未变".into(), false));
+            self.message = Some((tr::record_timeout().into(), false));
             return true;
         }
         false
@@ -355,15 +351,11 @@ impl Shortcuts {
                 self.message = previous.map(|op| {
                     (
                         match op {
-                            Review::Enable if cfg!(target_os = "linux") => {
-                                "已启用 · niri 将自动重载快捷键"
-                            }
-                            Review::Update if cfg!(target_os = "linux") => {
-                                "已更新 · niri 将自动重载快捷键"
-                            }
-                            Review::Enable => "已启用 · SnapPin 运行时生效",
-                            Review::Update => "已更新 · 新快捷键已生效",
-                            Review::Disable => "已停用 · 已移除 SnapPin 的全局绑定",
+                            Review::Enable if cfg!(target_os = "linux") => tr::niri_enabled(),
+                            Review::Update if cfg!(target_os = "linux") => tr::niri_updated(),
+                            Review::Enable => tr::native_enabled(),
+                            Review::Update => tr::native_updated(),
+                            Review::Disable => tr::shortcuts_disabled(),
                         }
                         .to_owned(),
                         false,

@@ -1,6 +1,7 @@
 //! Non-destructive operations are kept in desktop coordinates. Export and
 //! the settled editor preview use this exact same renderer.
 use crate::fonts::{Fonts, into_rgba};
+use crate::i18n::tr;
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
 use image::{RgbaImage, imageops};
 use tiny_skia::{
@@ -55,19 +56,19 @@ impl Tool {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Select => "选择 / 移动  V",
-            Self::Box => "矩形  R",
-            Self::Oval => "椭圆  O",
-            Self::Line => "直线  L",
-            Self::Arrow => "箭头  A",
-            Self::Pen => "画笔  P",
-            Self::Marker => "荧光笔  H",
-            Self::Text => "文字  T",
-            Self::Number => "序号  N",
-            Self::Mosaic => "马赛克  M",
-            Self::Blur => "模糊  B",
-            Self::Cover => "实心遮挡  D",
-            Self::Erase => "擦除标注  E",
+            Self::Select => tr::tool_select(),
+            Self::Box => tr::tool_rect(),
+            Self::Oval => tr::tool_oval(),
+            Self::Line => tr::tool_line(),
+            Self::Arrow => tr::tool_arrow(),
+            Self::Pen => tr::tool_pen(),
+            Self::Marker => tr::tool_highlight(),
+            Self::Text => tr::tool_text(),
+            Self::Number => tr::tool_number(),
+            Self::Mosaic => tr::tool_mosaic(),
+            Self::Blur => tr::tool_blur(),
+            Self::Cover => tr::tool_cover(),
+            Self::Erase => tr::tool_erase(),
         }
     }
     pub fn can_color(self) -> bool {

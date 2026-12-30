@@ -10,7 +10,7 @@ SnapPin 可以把截图、便签和色卡钉在其他窗口上方。框选屏幕
 
 ## 快速上手
 
-SnapPin 0.4.0 使用 Rust 和 egui 开发，界面为简体中文。
+SnapPin 0.5.0 使用 Rust 和 egui 开发，Windows、macOS 和 Linux 均支持简体中文和英文。
 
 如果你下载的是源码，请先[按平台构建](#从源码构建)。如果已经拿到发行包，解压后按下表启动。
 
@@ -21,6 +21,12 @@ SnapPin 0.4.0 使用 Rust 和 egui 开发，界面为简体中文。
 | Linux，Wayland | 在解压目录运行 `./snappin doctor`，再运行 `./snappin`。 | 已在隔离的 niri 和 Sway 会话中测试。Linux 版在程序内设置全局快捷键需要 niri。 |
 
 Windows 版未签名。Mac 版使用临时签名，未经 Apple 公证，系统可能拦截从网络下载的副本。首次截图时，请在 **系统设置 → 隐私与安全性** 中允许 SnapPin 录制屏幕。如果系统提示重启应用，请退出并重新打开。钉住本地图片和剪贴板内容无需录屏权限。
+
+### 切换界面语言
+
+点击控制台右上角的调节图标，在 [**偏好设置 → 语言**](docs/images/preferences-zh.png) 中选择 **跟随系统**（默认）、**简体中文** 或 **English**。英文界面中的入口为 [**Preferences → Language**](docs/images/preferences-en.png)。切换后，控制台、工具栏、托盘或菜单栏立即更新。程序会把选择记在 `settings.json` 中，保留当前钉图和历史记录。
+
+**跟随系统** 会按系统的语言偏好顺序选择首个支持的语言。各中文地区均显示简体中文，未匹配到支持的语言时显示英文。系统对话框和操作系统返回的消息可能仍使用系统语言。
 
 ### 钉住第一张截图
 
@@ -168,7 +174,7 @@ cargo build --release --locked
 .\target\release\snappin.exe
 ```
 
-运行 `py -3 scripts/package-desktop.py windows` 可生成 `SnapPin-0.4.0-windows-x86_64.zip`。如果使用 MinGW-w64，配置好 `x86_64-pc-windows-gnu` Rust 目标、链接器和 `windres`，再运行 `python3 scripts/package-desktop.py windows-gnu`。
+运行 `py -3 scripts/package-desktop.py windows` 可生成 `SnapPin-0.5.0-windows-x86_64.zip`。如果使用 MinGW-w64，配置好 `x86_64-pc-windows-gnu` Rust 目标、链接器和 `windres`，再运行 `python3 scripts/package-desktop.py windows-gnu`。
 
 ### macOS
 
@@ -178,7 +184,7 @@ cargo build --release --locked
 MACOSX_DEPLOYMENT_TARGET=14.0 cargo run --release --locked -- hub
 ```
 
-要生成兼容 Apple 芯片和 Intel 的 `SnapPin-0.4.0-macos-universal.zip`，先安装两种 Rust 目标，再运行打包脚本。脚本用 `lipo` 合并可执行文件，再用 `codesign` 添加并验证临时签名。
+要生成兼容 Apple 芯片和 Intel 的 `SnapPin-0.5.0-macos-universal.zip`，先安装两种 Rust 目标，再运行打包脚本。脚本用 `lipo` 合并可执行文件，再用 `codesign` 添加并验证临时签名。
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -187,7 +193,7 @@ python3 scripts/package-desktop.py macos
 
 ### Linux 与 Wayland
 
-需要 C 编译工具链、`pkg-config`、Wayland 客户端和 EGL 库、libxkbcommon，以及支持 OpenGL ES 3 的 EGL 驱动。中文界面需要 `fc-match` 和中文字体。Arch Linux 和 CachyOS 对应的常用软件包有 `base-devel`、`wayland`、`libxkbcommon`、`libglvnd`、`fontconfig` 和 `noto-fonts-cjk`。
+需要 C 编译工具链、`pkg-config`、Wayland 客户端和 EGL 库、libxkbcommon，以及支持 OpenGL ES 3 的 EGL 驱动。程序内置了中文界面所需的精简字体。需要中文便签和文字标注时，建议安装 `fc-match` 和完整中文字体。Arch Linux 和 CachyOS 对应的常用软件包有 `base-devel`、`wayland`、`libxkbcommon`、`libglvnd`、`fontconfig` 和 `noto-fonts-cjk`。
 
 ```sh
 cargo build --release --locked
@@ -197,7 +203,7 @@ cargo build --release --locked
 
 合成器需要支持 Layer Shell、wlr-screencopy、viewporter 和 `wl_shm`。剪贴板功能还需要 ext 或 wlr data control。Linux 版通过 niri IPC 识别窗口。文件选择器优先使用 XDG Desktop Portal，缺少服务时可用 Zenity 回退。打开保存目录需要 `xdg-open`。当前不支持 X11。
 
-运行 `./scripts/package.sh` 可生成发行包，在 x86_64 上文件名为 `SnapPin-0.4.0-linux-x86_64.tar.gz`。可在完成发布构建的源码目录或解压后的发行包目录中安装。先预览目标路径，再执行安装。
+运行 `./scripts/package.sh` 可生成发行包，在 x86_64 上文件名为 `SnapPin-0.5.0-linux-x86_64.tar.gz`。可在完成发布构建的源码目录或解压后的发行包目录中安装。先预览目标路径，再执行安装。
 
 ```sh
 ./scripts/install.sh --dry-run
@@ -208,6 +214,6 @@ cargo build --release --locked
 
 ## 项目说明
 
-0.4.0 暂不支持滚动长截图、OCR、HDR 色彩管理和跨重启恢复钉图。更多信息见[桌面版快速上手](docs/DESKTOP.md)、[调研与实现计划](docs/PLAN.md)和[验证记录](docs/TESTING.md)。
+0.5.0 暂不支持滚动长截图、OCR、HDR 色彩管理和跨重启恢复钉图。更多信息见[桌面版快速上手](docs/DESKTOP.md)、[调研与实现计划](docs/PLAN.md)和[验证记录](docs/TESTING.md)。
 
 Windows 和 macOS 内置一份 Noto Sans CJK SC 界面字体子集，遵循 [SIL 开源字体许可证](assets/FONT-LICENSE.txt)。正常构建直接使用仓库中的资源。维护者可在 Linux 上运行 `scripts/desktop-icons.sh` 和 `scripts/subset-font.sh` 重新生成图标和字体子集。

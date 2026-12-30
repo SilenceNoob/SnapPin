@@ -1,5 +1,6 @@
 //! Desktop coordinates are logical points. Device pixels only enter at the
 //! edges of the capture and rendering pipelines.
+use crate::i18n::tr;
 use std::sync::Arc;
 
 use anyhow::{Result, ensure};
@@ -13,10 +14,10 @@ pub const MAX_SIDE: u32 = 32768;
 use egui::pos2;
 
 pub fn check_size(w: u32, h: u32) -> Result<()> {
-    ensure!(w > 0 && h > 0, "图像尺寸为空");
+    ensure!(w > 0 && h > 0, tr::empty_image());
     ensure!(
         w <= MAX_SIDE && h <= MAX_SIDE && u64::from(w) * u64::from(h) <= MAX_PIXELS,
-        "图像过大（{w} × {h}）"
+        tr::too_large(w, h)
     );
     Ok(())
 }
@@ -162,7 +163,7 @@ impl Desktop {
             let dest = composite.get_or_insert_with(|| RgbaImage::new(pixels[0], pixels[1]));
             imageops::replace(dest, &piece, u0.into(), v0.into());
         }
-        composite.ok_or_else(|| anyhow::anyhow!("请在屏幕范围内选择区域"))
+        composite.ok_or_else(|| anyhow::anyhow!(tr::off_screen()))
     }
 }
 

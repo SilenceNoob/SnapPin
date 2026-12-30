@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     app::{Panel, Picker, PinAction, RecentAction, Setting},
+    i18n::{Language, tr},
     picture::{fit, uv},
 };
 
@@ -42,7 +43,7 @@ impl View<'_> {
         let p = self.p.clone();
         shadow(&p, r, 20, 48);
         self.panel(r, 20);
-        if panel == Panel::Home {
+        let heading = if panel == Panel::Home {
             p.image(
                 self.app.artwork.logo.id(),
                 at(a, 23., 21., 36., 36.),
@@ -56,7 +57,7 @@ impl View<'_> {
                 "SnapPin",
                 21.,
                 t.text,
-            );
+            )
         } else {
             self.button(
                 at(a, 20., 21., 36., 36.),
@@ -70,15 +71,15 @@ impl View<'_> {
                 } else {
                     Action::Panel(Panel::Home)
                 },
-                "返回",
+                tr::back(),
                 false,
             );
             let title = match panel {
-                Panel::Pins => "钉图管理",
-                Panel::Recent => "最近截图",
-                Panel::Help => "快捷键",
-                Panel::Settings => "偏好设置",
-                Panel::Shortcuts => "全局快捷键",
+                Panel::Pins => tr::pins(),
+                Panel::Recent => tr::recent(),
+                Panel::Help => tr::shortcuts(),
+                Panel::Settings => tr::preferences(),
+                Panel::Shortcuts => tr::global_shortcuts(),
                 Panel::Home => "SnapPin",
             };
             bold(
@@ -88,17 +89,17 @@ impl View<'_> {
                 title,
                 20.,
                 t.text,
-            );
-        }
+            )
+        };
         if !self.app.shortcuts_only && panel != Panel::Shortcuts {
             self.button(
                 at(a, 414., 21., 36., 36.),
                 if t.light { Icon::Moon } else { Icon::Sun },
                 Action::Setting(Setting::Light),
                 if t.light {
-                    "深色外观"
+                    tr::dark_theme()
                 } else {
-                    "浅色外观"
+                    tr::light_theme()
                 },
                 false,
             );
@@ -106,14 +107,14 @@ impl View<'_> {
                 at(a, 456., 21., 36., 36.),
                 Icon::Keyboard,
                 Action::Panel(Panel::Help),
-                "快捷键",
+                tr::shortcuts(),
                 panel == Panel::Help,
             );
             self.button(
                 at(a, 498., 21., 36., 36.),
                 Icon::Gear,
                 Action::Panel(Panel::Settings),
-                "偏好设置",
+                tr::preferences(),
                 panel == Panel::Settings,
             );
             p.line_segment([a + vec2(542., 29.), a + vec2(542., 49.)], (1., t.divider));
@@ -122,11 +123,11 @@ impl View<'_> {
             at(a, 551., 21., 36., 36.),
             Icon::Close,
             Action::Dismiss,
-            "收起控制台  Esc",
+            tr::dismiss_console(),
             false,
         );
         match panel {
-            Panel::Shortcuts => return self.shortcut_settings(a),
+            Panel::Shortcuts => return self.shortcut_settings(a, heading.right() + 16.),
             Panel::Home => self.home(a),
             Panel::Help => self.help(a),
             Panel::Settings => self.preferences(a),
@@ -139,7 +140,7 @@ impl View<'_> {
             at(a, 16., 414., 132., 35.),
             Icon::Layers,
             Action::Panel(Panel::Pins),
-            "钉图管理",
+            tr::pins(),
         );
         if !pins.is_empty() {
             let count = at(a, 114., 421., 27., 21.);
@@ -161,9 +162,9 @@ impl View<'_> {
                 },
                 Action::Toggle,
                 if visible == 0 {
-                    "显示全部"
+                    tr::show_all()
                 } else {
-                    "隐藏全部"
+                    tr::hide_all()
                 },
             );
         }
@@ -171,19 +172,19 @@ impl View<'_> {
             at(a, 307., 414., 108., 35.),
             Icon::Photo,
             Action::Pick(Picker::Image),
-            "打开图片",
+            tr::open_image(),
         );
         self.link(
             at(a, 423., 414., 111., 35.),
             Icon::Folder,
             Action::OpenFolder,
-            "保存目录",
+            tr::save_folder(),
         );
         self.button(
             at(a, 551., 413., 36., 36.),
             Icon::Exit,
             Action::Quit,
-            "退出 SnapPin",
+            tr::quit(),
             false,
         );
     }
@@ -199,7 +200,7 @@ impl View<'_> {
             &p,
             a + vec2(51., 249.),
             Align2::LEFT_CENTER,
-            "最近截图",
+            tr::recent(),
             16.,
             t.text,
         );
@@ -211,7 +212,7 @@ impl View<'_> {
                 &p,
                 a + vec2(562., 249.),
                 Align2::RIGHT_CENTER,
-                "查看全部",
+                tr::view_all(),
                 14.,
                 color,
             );
@@ -226,9 +227,9 @@ impl View<'_> {
             round_rect(&p, card, 7, t.bg, t.border);
             icon(&p, Icon::Photo, card.center(), 21., t.muted);
             let (title, subtitle) = if self.app.settings.history {
-                ("暂无截图", "复制、保存或钉住后，截图会显示在这里")
+                (tr::empty_recent(), tr::recent_hint())
             } else {
-                ("已暂停记录", "可在偏好设置中开启本次会话的截图历史")
+                (tr::history_paused(), tr::enable_history())
             };
             text(
                 &p,
@@ -258,7 +259,7 @@ impl View<'_> {
                 );
                 p.image(h.thumb.id(), thumb, uv(), WHITE);
                 let label = if over {
-                    "点击钉住".to_owned()
+                    tr::click_to_pin().to_owned()
                 } else {
                     format!("{} × {}", h.image.width(), h.image.height())
                 };
@@ -288,8 +289,8 @@ impl View<'_> {
             (
                 Action::Snip,
                 &art.scan,
-                "截取屏幕",
-                "框选、标注与取色",
+                tr::capture(),
+                tr::capture_hint(),
                 0,
                 "F1",
             )
@@ -297,8 +298,8 @@ impl View<'_> {
             (
                 Action::Paste,
                 &art.pin,
-                "剪贴板钉图",
-                "图片、文字与色值",
+                tr::pin_clipboard(),
+                tr::clipboard_hint(),
                 1,
                 "F3",
             )
@@ -342,7 +343,7 @@ impl View<'_> {
         );
         keycap(p, cap, label_key, t, t.icon);
         if global.is_some() && self.over(cap) {
-            self.tip = Some((cap, format!("全局  {key}  ·  控制台内  {local}")));
+            self.tip = Some((cap, tr::global_and_local(key, local)));
         }
         bold(
             p,
@@ -374,39 +375,79 @@ impl View<'_> {
         p.image(glyph.id(), image, uv(), t.artwork);
     }
 
+    fn language_picker(&mut self, a: Pos2) {
+        let p = self.p.clone();
+        let t = self.t;
+        let track = at(a, 168., 125., 404., 36.);
+        text(
+            &p,
+            a + vec2(36., 143.),
+            Align2::LEFT_CENTER,
+            tr::language(),
+            15.,
+            t.text,
+        );
+        p.rect_filled(track, 10, t.sub);
+        let width = track.width() / Language::ALL.len() as f32;
+        for (i, language) in Language::ALL.into_iter().enumerate() {
+            let cell = at(track.min, i as f32 * width, 0., width, track.height());
+            let over = self.zone(cell, Action::Language(language));
+            let r = cell.shrink(3.);
+            let selected = self.app.settings.language == language;
+            let color = if selected {
+                p.rect_filled(r, 8, t.primary);
+                t.on_primary
+            } else if over {
+                p.rect_filled(r, 8, t.hover);
+                t.text
+            } else {
+                t.muted
+            };
+            text(
+                &p,
+                r.center(),
+                Align2::CENTER_CENTER,
+                language.label(),
+                14.,
+                color,
+            );
+        }
+    }
+
     fn preferences(&mut self, a: Pos2) {
         let p = self.p.clone();
         let t = self.t;
-        let settings = &self.app.settings;
         self.shortcut_link(at(a, 24., 76., 560., 41.));
+        self.language_picker(a);
+        let settings = &self.app.settings;
         for (i, (label, desc, setting, value)) in [
             (
-                "放大镜",
-                "框选时显示像素网格、坐标和色值",
+                tr::magnifier(),
+                tr::magnifier_hint(),
                 Setting::Magnify,
                 settings.magnifier,
             ),
             (
-                "识别窗口",
-                "单击截取窗口所在的可见区域",
+                tr::detect_windows(),
+                tr::detect_hint(),
                 Setting::Smart,
                 settings.smart_select,
             ),
             (
-                "包含指针",
-                "将截图时的系统指针保留在图像中",
+                tr::pointer(),
+                tr::pointer_hint(),
                 Setting::Pointer,
                 settings.include_pointer,
             ),
             (
-                "截图历史",
-                "仅保留本次会话，关闭会清空历史",
+                tr::history(),
+                tr::history_hint(),
                 Setting::History,
                 settings.history,
             ),
             (
-                "浅色外观",
-                "同步切换控制台、工具栏与菜单",
+                tr::light_theme(),
+                tr::theme_hint(),
                 Setting::Light,
                 settings.light,
             ),
@@ -414,7 +455,7 @@ impl View<'_> {
         .into_iter()
         .enumerate()
         {
-            let r = at(a, 24., 123. + i as f32 * 42., 560., 40.);
+            let r = at(a, 24., 166. + i as f32 * 34., 560., 33.);
             let over = self.zone(r, Action::Setting(setting));
             if over {
                 p.rect_filled(r, 11, t.sub);
@@ -429,7 +470,7 @@ impl View<'_> {
             );
             text(
                 &p,
-                r.left_center() + vec2(122., 0.),
+                r.left_center() + vec2(144., 0.),
                 Align2::LEFT_CENTER,
                 desc,
                 14.,
@@ -471,7 +512,7 @@ impl View<'_> {
             &p,
             path.right_center() - vec2(36., 0.),
             Align2::RIGHT_CENTER,
-            "更改目录",
+            tr::change_folder(),
             13.,
             t.text,
         );
@@ -487,7 +528,7 @@ impl View<'_> {
                 at(a, 546., 344., 36., 36.),
                 Icon::Undo,
                 Action::DefaultDirectory,
-                "恢复默认保存目录",
+                tr::reset_folder(),
                 false,
             );
         }
@@ -498,29 +539,29 @@ impl View<'_> {
         let t = self.t;
         let columns = [
             (
-                "截图",
+                tr::capture_section(),
                 [
-                    ("控制台截图 / 钉图", "F1 / F3"),
-                    ("选择单屏", "Ctrl + A"),
-                    ("微调选区", "方向键"),
-                    ("调节右下边界", "Shift + 方向键"),
-                    ("复制色值", "C"),
-                    ("复制 / 钉住", "Ctrl + C / T"),
-                    ("保存 PNG", "Ctrl + S"),
-                    ("撤销 / 重做", "Ctrl + Z / Y"),
+                    (tr::capture_or_pin(), "F1 / F3"),
+                    (tr::select_screen(), "Ctrl + A"),
+                    (tr::nudge(), tr::arrows()),
+                    (tr::resize(), tr::shift_arrows()),
+                    (tr::copy_color(), "C"),
+                    (tr::copy_or_pin(), "Ctrl + C / T"),
+                    (tr::save_png(), "Ctrl + S"),
+                    (tr::undo_redo(), "Ctrl + Z / Y"),
                 ],
             ),
             (
-                "钉图",
+                tr::pin_section(),
                 [
-                    ("移动 / 缩放", "拖动 / 滚轮"),
-                    ("透明度", "Ctrl + 滚轮"),
-                    ("继续标注", "空格"),
-                    ("旋转 / 翻转", "1、2 / 3、4"),
-                    ("原始大小", "0"),
-                    ("收为缩略图", "Shift + 双击"),
-                    ("临时隐藏", "双击"),
-                    ("鼠标穿透", "X"),
+                    (tr::move_zoom(), tr::drag_scroll()),
+                    (tr::opacity(), tr::ctrl_scroll()),
+                    (tr::resume_edit(), tr::space()),
+                    (tr::rotate_flip(), tr::transform_keys()),
+                    (tr::reset_size(), "0"),
+                    (tr::collapse(), tr::shift_double_click()),
+                    (tr::hide_temporarily(), tr::double_click()),
+                    (tr::click_through(), "X"),
                 ],
             ),
         ];
@@ -583,9 +624,9 @@ impl View<'_> {
                 center + vec2(0., 66.),
                 Align2::CENTER_CENTER,
                 if is_pins {
-                    "还没有钉图"
+                    tr::no_pins()
                 } else {
-                    "还没有截图记录"
+                    tr::no_history()
                 },
                 18.,
                 t.text,
@@ -595,9 +636,9 @@ impl View<'_> {
                 center + vec2(0., 101.),
                 Align2::CENTER_CENTER,
                 local_hint(if is_pins {
-                    "截图后按 Ctrl + T，或直接钉住剪贴板内容。"
+                    tr::pin_hint()
                 } else {
-                    "已完成的截图会保存在本次会话中。"
+                    tr::session_hint()
                 }),
                 14.,
                 t.muted,
@@ -614,18 +655,18 @@ impl View<'_> {
                 let pin = &self.app.pins[count - 1 - index];
                 let act = |op| Action::Pin(pin.id, op);
                 let status = if !self.app.is_visible(pin) {
-                    "已隐藏"
+                    tr::hidden()
                 } else if pin.passthrough {
-                    "鼠标穿透"
+                    tr::click_through()
                 } else {
-                    "已显示"
+                    tr::visible()
                 };
                 (
                     &pin.tex,
                     format!("{} × {}", pin.image.width(), pin.image.height()),
-                    format!("{}   ·   不透明度 {:.0}%", status, pin.opacity * 100.),
+                    tr::pin_summary(status, pin.opacity * 100.),
                     vec![
-                        (Icon::Locate, act(PinAction::Locate), "找回并显示"),
+                        (Icon::Locate, act(PinAction::Locate), tr::locate()),
                         (
                             if pin.passthrough {
                                 Icon::Unlock
@@ -634,9 +675,9 @@ impl View<'_> {
                             },
                             act(PinAction::Pass),
                             if pin.passthrough {
-                                "解除穿透"
+                                tr::disable_pass()
                             } else {
-                                "鼠标穿透"
+                                tr::click_through()
                             },
                         ),
                         (
@@ -646,10 +687,10 @@ impl View<'_> {
                                 Icon::Eye
                             },
                             act(PinAction::Hide),
-                            "显示 / 隐藏",
+                            tr::toggle(),
                         ),
-                        (Icon::Copy, act(PinAction::Copy), "复制"),
-                        (Icon::Trash, act(PinAction::Remove), "移除钉图"),
+                        (Icon::Copy, act(PinAction::Copy), tr::copy()),
+                        (Icon::Trash, act(PinAction::Remove), tr::remove_pin()),
                     ],
                     act(PinAction::Locate),
                 )
@@ -661,11 +702,11 @@ impl View<'_> {
                     format!("{} × {}", h.image.width(), h.image.height()),
                     h.when.clone(),
                     vec![
-                        (Icon::Pin, act(RecentAction::Pin), "钉住"),
-                        (Icon::Edit, act(RecentAction::Edit), "继续标注"),
-                        (Icon::Save, act(RecentAction::Save), "保存"),
-                        (Icon::Copy, act(RecentAction::Copy), "复制"),
-                        (Icon::Trash, act(RecentAction::Remove), "从历史移除"),
+                        (Icon::Pin, act(RecentAction::Pin), tr::pin()),
+                        (Icon::Edit, act(RecentAction::Edit), tr::resume_edit()),
+                        (Icon::Save, act(RecentAction::Save), tr::save()),
+                        (Icon::Copy, act(RecentAction::Copy), tr::copy()),
+                        (Icon::Trash, act(RecentAction::Remove), tr::remove_recent()),
                     ],
                     act(RecentAction::Pin),
                 )
@@ -708,13 +749,13 @@ impl View<'_> {
                 at(a, 18., 346., 111., 36.),
                 Icon::Locate,
                 Action::Restore,
-                "全部找回",
+                tr::restore_all(),
             );
             self.link(
-                at(a, 139., 346., 124., 36.),
+                at(a, 139., 346., 186., 36.),
                 Icon::Unlock,
                 Action::Unlock,
-                "解除穿透",
+                tr::disable_pass(),
             );
         } else {
             self.link(
@@ -722,9 +763,9 @@ impl View<'_> {
                 Icon::Trash,
                 Action::Clear,
                 if self.app.confirm_clear {
-                    "再次点击确认清空"
+                    tr::confirm_clear()
                 } else {
-                    "清空截图历史"
+                    tr::clear_history()
                 },
             );
         }
@@ -737,7 +778,7 @@ impl View<'_> {
             } else {
                 Action::Block
             },
-            "上一页",
+            tr::previous_page(),
             false,
         );
         mono(
@@ -756,7 +797,7 @@ impl View<'_> {
             } else {
                 Action::Block
             },
-            "下一页",
+            tr::next_page(),
             false,
         );
     }

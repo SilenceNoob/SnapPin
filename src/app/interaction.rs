@@ -247,6 +247,15 @@ impl App {
             Action::Toggle => self.command(Command::Toggle),
             Action::Restore => self.command(Command::Restore),
             Action::Unlock => self.command(Command::Unlock),
+            Action::Language(language) => {
+                language.activate();
+                if self.settings.language != language {
+                    self.settings.language = language;
+                    self.toast = None;
+                    self.shortcuts.message = None;
+                    self.submit(Work::Settings(self.settings.clone()));
+                }
+            }
             Action::Setting(pref) => {
                 let value = match pref {
                     Setting::Pointer => &mut self.settings.include_pointer,
@@ -278,7 +287,7 @@ impl App {
             }
             Action::Pick(kind) => {
                 if self.picker.is_some() {
-                    self.notify("已有文件选择窗口，请先完成选择", false);
+                    self.notify(tr::picker_busy(), false);
                     return;
                 }
                 self.picker = Some(kind);
@@ -308,7 +317,7 @@ impl App {
                         })
                         .is_err()
                 {
-                    self.notify("无法打开保存目录", true);
+                    self.notify(tr::open_folder_failed(), true);
                 } else {
                     self.panel = None
                 }
@@ -440,7 +449,7 @@ impl App {
                 p.passthrough = !p.passthrough;
                 if p.passthrough {
                     self.hover = None;
-                    self.notify("已穿透 · 可在控制台解除", false);
+                    self.notify(tr::pass_enabled(), false);
                 }
             }
             Thumb => {

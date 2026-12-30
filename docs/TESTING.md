@@ -1,4 +1,4 @@
-# SnapPin 0.4.0 验证记录
+# SnapPin 0.5.0 验证记录
 
 2026-12-30，在 CachyOS / Linux x86_64 上使用 Rust 1.97.0、egui 0.38.1、niri 26.04 和 Sway 1.12。源代码中的测试用例可以单独复现。构建、运行、安装方式见 [README](../README.md)。
 
@@ -6,11 +6,19 @@
 
 | 目标 | 已完成 | 还需要的环境 |
 | --- | --- | --- |
-| Linux x86_64 | 31 项单元测试和 18 项隔离桌面集成测试通过 | 物理多显示器、真实桌面面板和输入法 |
-| Windows x64 | GNU、MSVC 两个目标通过静态检查。GNU 发布版在 Wine 11.23 运行，24 项单元测试通过，含单独启用的全局热键冲突测试。另有完整桌面操作测试 | Windows 10 / 11 本机，多屏缩放、系统托盘、中文输入法、系统保留键和受保护窗口 |
+| Linux x86_64 | 35 项单元测试、1 项命令行语言测试和 19 项隔离桌面测试通过 | 物理多显示器、真实桌面面板和输入法 |
+| Windows x64 | GNU、MSVC 两个目标通过静态检查。GNU 发布版在 Wine 11.23 运行，27 项单元测试通过，含单独启用的全局热键冲突测试。另有完整桌面操作测试 | Windows 10 / 11 本机，多屏缩放、系统托盘、中文输入法、系统保留键和受保护窗口 |
 | macOS 14+ | arm64 和 x86_64 的发布程序与单元测试都成功编译、链接。Universal 包已解压核对，可执行权限、架构、最低系统版本、图标及签名摘要均已检查 | 尚未在 Mac 上运行，包括单元测试。仍需实机确认系统签名检查、首次录屏授权、Retina、空间切换和菜单栏操作 |
 
 所有目标均通过 `cargo clippy --all-targets -- -D warnings`。测试运行于 Linux，Wine 无法覆盖所有 Windows 窗口管理行为。Mac 使用临时签名，未用 Developer ID 签名、未提交 Apple 公证。核对签名中的文件摘要只能检查包内数据一致性。
+
+## 语言切换
+
+- 系统语言测试覆盖 `zh_CN.UTF-8`、`zh-Hans-CN`、`zh-Hant-TW`、`en_US`、语言优先级列表、缺失和不支持的语言。旧设置和未知语言值都使用跟随系统，保留其他偏好。
+- 在 Linux 上，`cli_language_uses_system_preferences_and_saved_overrides` 使用临时配置和独立的 `LANG`、`LC_MESSAGES`、`LANGUAGE` 环境，核对命令行帮助和手动选择的优先级。这项测试不需要图形会话。
+- 校验内置字体覆盖语言选择器和中英文词表中的汉字及中文标点。在没有系统中文字体的 Wine 测试环境中，核对偏好设置的中英文画面。
+- niri 快捷键文件保留生成时的语言。读取时接受两种语言的完整原始输出，替换一项标题或修改命令仍会触发外部修改保护。
+- Windows 和 macOS 实机还需测试系统首选语言变更，核对系统托盘或菜单栏文字是否同步，检查本机文件对话框及权限提示。操作系统提供的标准按钮和错误详情可能保持系统语言。
 
 ## Windows 桌面测试
 
@@ -20,7 +28,7 @@
 tests/windows-wine.sh /path/to/SnapPin.exe
 ```
 
-1. 运行 `doctor` 与 `shortcuts-check`，启动控制台。录入 F7，检查确认前无按键文件，确认后退出并重新启动后台进程。
+1. 运行 `doctor` 与 `shortcuts-check`，启动控制台。依次选简体中文、English 和跟随系统。检查每次写入的语言字段，并用第二个进程读取中英文帮助。录入 F7，检查确认前无按键文件，确认后退出并重新启动后台进程。
 2. 在记事本上按 F7，框选 586 × 382 像素，标注箭头，原地钉住并保存。检查图片尺寸和红色像素。用第二个命令行实例隐藏、恢复钉图。
 3. 按 X 后点击钉图覆盖的位置，向下层记事本输入文字并复制，验证剪贴板内容。解除穿透后移除钉图，确认保存过的文件仍在。
 4. 从含中文和空格的路径打开 660 × 354 像素的半透明图片，经复制、移除、从剪贴板钉回、保存后逐像素与原图对照。
@@ -52,21 +60,21 @@ plutil -lint "$app/Contents/Info.plist"
 
 ## Linux 结果
 
-31 项单元测试覆盖坐标与跨屏裁剪、单像素微调、标注和透明像素、颜色解析、8 / 10 位缓冲区、旋转、钉图缩放与找回、历史容量、单实例、无损读写、快捷键录入与冲突、KDL 引用和文件归属等。0.4.0 新增的两项软件渲染检查覆盖三角形接缝、裁剪、纹理释放和多个重叠输入区域的透明合成。0.3.0 的四项新增检查如下。
+35 项单元测试覆盖坐标与跨屏裁剪、单像素微调、标注和透明像素、颜色解析、8 / 10 位缓冲区、旋转、钉图缩放与找回、历史容量、单实例、无损读写、快捷键录入与冲突、KDL 引用和文件归属等。0.4.0 新增的两项软件渲染检查覆盖三角形接缝、裁剪、纹理释放和多个重叠输入区域的透明合成。0.3.0 的四项新增检查如下。
 
 - 深浅主题的文字、次要说明、线条图标和开关都检查对比度。主操作文字至少 7∶1，次要文字至少 4.5∶1。
 - 三张内置图标逐像素检查红、绿、蓝三通道相等，确认背景透明、主体可见。
 - 首页只显示属于当前程序且没有冲突的已启用快捷键，丢弃未保存的草稿不会改变首页提示。
 - 快速重启时，旧进程可能先移除套接字再释放锁。模拟这个时间差，确认新进程能接管会话。修复后将发布构建的整套单元测试重复运行 32 次，全部通过。
 
-18 项桌面集成测试在发布构建上全部通过。它们默认标为 ignored，发布验证单独启用并按顺序执行。测试文件为 `tests/wayland.rs`。
+19 项桌面集成测试在发布构建上全部通过。它们默认标为 ignored，发布验证单独启用并按顺序执行。测试文件为 `tests/wayland.rs`。
 
 | 实测用例 | 检查内容 |
 | --- | --- |
 | `mixed_dpi_and_negative_origin` | 负原点双屏，125% 和 100% 下的框选分别输出 500 × 300、300 × 210。跨屏输出 500 × 500 |
 | `workstation_three_outputs` | 复现初次调研时的屏幕尺寸与密度。3840 × 2160 在 125%，3440 × 1440 和 2560 × 1440 在 100%。全选得到 11340 × 2160，逐个检查接缝与高度差处的 alpha |
 | `rotated_output_and_layout_change` | 普通、90°、180°、270° 以及对应四种镜像画面均与 grim 逐像素一致。采集中修改输出缩放后可重新截图与取消 |
-| `small_display_uses_matching_hit_regions` | 480 × 360 上缩放后的控制台、两行工具条、按钮命中和导出尺寸 |
+| `small_display_uses_matching_hit_regions` | 480 × 360 上缩放后的控制台、语言选择器、两行工具条、按钮命中和导出尺寸 |
 | `niri_capture_clipboard_and_pins` | 从控制台框选、复制、再次钉图、移动、缩放、隐藏显示、排除自身浮层、取色、文字与色卡、撤销重做、取消保留剪贴板 |
 | `niri_smart_window_selection` | 单击浮动窗口，648 × 510 区域逐像素一致 |
 | `niri_global_hotkeys` | 从偏好设置进入，录入 Print 提示冲突。验证取消和重复点击不会写入。以图片查看器为前台，验证 F7 截图和 F8 打开控制台。更新为 F9、停用、保留外部编辑及原始备份，验证每次热重载 |
@@ -79,7 +87,8 @@ plutil -lint "$app/Contents/Info.plist"
 | `niri_input_method_preedit_and_commit` | 私有会话的测试输入法发送预编辑和中文提交事件，结果与粘贴相同文字的 PNG 逐像素一致 |
 | `niri_local_file_dialogs` | 打开带空格的路径、更换并重置保存目录、导出、取消文件选择返回控制台 |
 | `save_failure_retains_editable_selection` | 用同名普通文件阻止输出目录创建，检查原文件未被覆盖，可以继续撤销、重试复制。中文标注提交保存后立即退出仍可读回完整图片 |
-| `tray_on_private_bus` | 校验 StatusNotifierItem 菜单、主操作打开控制台、次操作从剪贴板钉色卡 |
+| `niri_language_preference_switches_live_and_survives_restart` | 以旧版设置启动，对比两种语言的标题像素，切换及重启后检查选择、其他偏好和 niri 配置。跟随系统时，改用中文语言环境重新启动 |
+| `tray_on_private_bus` | 私有 D-Bus 上校验托盘菜单从中文切换到英文再恢复中文，主操作打开控制台、次操作从剪贴板钉色卡 |
 | `niri_walkthrough` | 实操两个序号、中文标注、箭头、椭圆、调色板、多张钉图和主题切换。对照未遮挡钉图像素和剪贴板 |
 
 ## 从 Linux 源码复现
@@ -115,6 +124,8 @@ SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test way
 SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test wayland niri_monochrome_themes -- --ignored
 SNAPPIN_TEST_OUT="$PWD/target/previews" cargo test --release --locked --test wayland niri_home_shortcuts_after_restart -- --ignored
 ```
+
+其中 `niri_monochrome_themes` 生成的 `preferences-zh.png` 和 `preferences-en.png` 展示同一进程切换语言后的实际画面。修改词表后，运行 `scripts/subset-font.sh` 从本机的 Noto Sans CJK SC 重新生成界面字体，再运行单元测试检查缺字。
 
 ### 重新生成图标
 

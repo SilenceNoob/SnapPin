@@ -1,4 +1,18 @@
-# SnapPin 0.4.0 桌面版
+# SnapPin 0.5.0 · Desktop / 桌面版
+
+## Language · 界面语言
+
+Open **Preferences → Language** using the sliders icon at the top right. Choose **Follow system** (default), **简体中文** or **English**. The interface and tray or menu bar update immediately. SnapPin remembers your choice. Chinese locales use Simplified Chinese. If no supported language matches, SnapPin uses English.
+
+点击控制台右上角的调节图标，在 **偏好设置 → 语言** 中选择 **跟随系统**（默认）、**简体中文** 或 **English**。界面和托盘或菜单栏立即更新，重启后保留选择。各中文地区均显示简体中文，未匹配时使用英文。
+
+## Getting started
+
+- **Windows 10 / 11, x64** — Extract the ZIP and launch **SnapPin.exe**. The app stays in the notification area. This portable build is unsigned.
+- **macOS 14 or later, Apple silicon and Intel** — Move **SnapPin.app** to Applications and open it. On the first capture, allow screen recording in **System Settings → Privacy & Security** and reopen SnapPin if prompted. The app has an ad hoc signature and has not been notarized.
+- Choose **Capture** and drag to select an area. Press `A` for an arrow or `T` for text. Press `Ctrl+T` to pin, `Ctrl+C` to copy or `Ctrl+S` to save a PNG. You can also use `Cmd` on Mac. **Pin clipboard** accepts images, text and colors.
+- Drag a pin to move it, scroll to zoom, or hold `Ctrl` and scroll to change opacity. Right-click for more actions. Double-click to hide. Removing a pin leaves saved files intact.
+- Open **Preferences → Global shortcuts** to review and enable system-wide keys. By default, `F1` and `F3` work inside the panel. Closing the panel keeps SnapPin running. Quitting from the tray or menu bar clears pins and session history.
 
 ## Windows 10 / 11（x64）
 

@@ -12,6 +12,7 @@ mod tray;
 use crate::{
     app::{App, Scene},
     desktop::{Screen, bounds, nearest},
+    i18n::{Locale, tr},
     ipc::{Command, Session},
 };
 use anyhow::{Context, Result, ensure};
@@ -112,17 +113,17 @@ struct Host {
 
 pub fn check_shortcuts(keys: &[String]) -> Result<()> {
     let report = hotkeys::inspect()?;
-    println!("niri 配置  {}", report.config.display());
+    println!("{}", tr::niri_config(report.config.display()));
     println!(
-        "SnapPin 全局快捷键  {}",
-        if report.enabled.is_some() {
-            "已启用"
+        "{}",
+        tr::keys_status(if report.enabled.is_some() {
+            tr::enabled()
         } else {
-            "未启用"
-        }
+            tr::disabled()
+        })
     );
     if let Some(current) = &report.enabled {
-        println!("启动程序  {}", current.executable.display());
+        println!("{}", tr::launch_path(current.executable.display()));
         for (i, key) in current.bindings.0.iter().enumerate() {
             if let Some(key) = key {
                 let conflict = current
@@ -131,21 +132,21 @@ pub fn check_shortcuts(keys: &[String]) -> Result<()> {
                     .unwrap_or_default();
                 println!(
                     "  {}  {}  {conflict}",
-                    crate::shortcuts::LABELS[i],
+                    crate::shortcuts::labels()[i],
                     key.name()
                 );
             }
         }
     }
     for (name, preset) in [
-        ("推荐", crate::shortcuts::Bindings::recommended()),
+        (tr::suggested(), crate::shortcuts::Bindings::recommended()),
         ("F1 / F3", crate::shortcuts::Bindings::classic()),
     ] {
         println!(
             "{name}  {}",
             preset
                 .check(&report.used)
-                .map_or_else(|e| e.to_string(), |_| "没有发现配置冲突".to_owned())
+                .map_or_else(|e| e.to_string(), |_| tr::no_conflict().to_owned())
         );
     }
     for key in keys {
@@ -153,24 +154,24 @@ pub fn check_shortcuts(keys: &[String]) -> Result<()> {
         println!(
             "{}  {}",
             chord.name(),
-            report.used.get(&chord).map_or_else(
-                || "未发现外部配置冲突".to_owned(),
-                |file| format!("已被 {file} 占用")
-            )
+            report
+                .used
+                .get(&chord)
+                .map_or_else(|| tr::no_external_conflict().to_owned(), tr::key_taken)
         );
     }
-    println!("只读检查结束。");
+    println!("{}", tr::check_done());
     Ok(())
 }
 
 pub fn doctor() -> Result<()> {
-    let conn = Connection::connect_to_env().context("无法连接 Wayland")?;
+    let conn = Connection::connect_to_env().context(tr::wayland_failed())?;
     let (globals, _) = registry_queue_init::<Host>(&conn)?;
     println!("SnapPin {} · Wayland", env!("CARGO_PKG_VERSION"));
     let mut missing = false;
     globals.contents().with_list(|all| {
         let outputs = all.iter().filter(|g| g.interface == "wl_output").count();
-        println!("输出数量  {outputs}");
+        println!("{}", tr::outputs(outputs));
         missing |= outputs == 0;
         for (name, required) in [
             ("zwlr_layer_shell_v1", true),
@@ -188,9 +189,9 @@ pub fn doctor() -> Result<()> {
                 println!("  {name:<34} v{}", g.version)
             } else if required {
                 missing = true;
-                println!("  {name:<34} 缺失")
+                println!("{}", tr::missing(name))
             } else {
-                println!("  {name:<34} 不可用（可选）")
+                println!("{}", tr::optional(name))
             }
         }
         if !all.iter().any(|global| {
@@ -199,25 +200,22 @@ pub fn doctor() -> Result<()> {
                 "zwlr_data_control_manager_v1" | "ext_data_control_manager_v1"
             )
         }) {
-            println!("  剪贴板不可用，请使用保存 PNG 和打开图片。");
+            println!("{}", tr::clipboard_unavailable());
         }
     });
-    ensure!(!missing, "当前合成器缺少必要的协议或输出");
+    ensure!(!missing, tr::compositor_missing());
     if crate::fonts::cjk_face().is_some() {
-        println!("  中文字体                           可用");
+        println!("{}", tr::font_ready());
     } else {
-        println!("  中文字体                           未找到，请安装 fontconfig 和中文字体");
+        println!("{}", tr::font_missing());
     }
     let graphics = Graphics::new(&conn)?;
-    println!(
-        "  EGL / OpenGL ES 3                  可用，最大纹理边长 {}",
-        graphics.max_texture()
-    );
-    println!("检查结束，未读取屏幕或剪贴板内容。");
+    println!("{}", tr::egl_ready(graphics.max_texture()));
+    println!("{}", tr::doctor_done());
     Ok(())
 }
 
-pub fn run(command: Command) -> Result<()> {
+pub fn run(command: Command, config: Result<crate::storage::Settings>) -> Result<()> {
     let (sender, receiver) = channel::channel();
     let tray_sender = sender.clone();
     // An older running instance may not recognize the new command and
@@ -235,8 +233,9 @@ pub fn run(command: Command) -> Result<()> {
         }
         Err(e) => return Err(e),
     };
-    let _tray = _session.as_ref().and_then(|_| tray::start(tray_sender));
-    let conn = Connection::connect_to_env().context("无法连接 Wayland 桌面")?;
+    let mut tray_locale = Locale::current();
+    let tray = _session.as_ref().and_then(|_| tray::start(tray_sender));
+    let conn = Connection::connect_to_env().context(tr::wayland_unavailable())?;
     let (globals, mut queue) = registry_queue_init::<Host>(&conn)?;
     let qh = queue.handle();
     let mut event_loop = EventLoop::<'static, Host>::try_new()?;
@@ -252,12 +251,13 @@ pub fn run(command: Command) -> Result<()> {
         output_state: OutputState::new(&globals, &qh),
         seats: SeatState::new(&globals, &qh),
         compositor: CompositorState::bind(&globals, &qh)?,
-        layers: LayerShell::bind(&globals, &qh)
-            .context("桌面不支持 Layer Shell，请使用 niri 等兼容环境")?,
-        viewporter: globals.bind(&qh, 1..=1, ()).context("缺少 wp_viewporter")?,
+        layers: LayerShell::bind(&globals, &qh).context(tr::layer_shell_missing())?,
+        viewporter: globals
+            .bind(&qh, 1..=1, ())
+            .context(tr::viewporter_missing())?,
         shm: Shm::bind(&globals, &qh)?,
         gl: Graphics::new(&conn)?,
-        app: App::new(&ctx, jobs),
+        app: App::new(&ctx, jobs, config),
         handle: event_loop.handle(),
         ctx,
         globals,
@@ -285,10 +285,10 @@ pub fn run(command: Command) -> Result<()> {
     queue.roundtrip(&mut host)?;
     queue.roundtrip(&mut host)?;
     host.update_outputs();
-    ensure!(!host.outputs.is_empty(), "找不到可用的屏幕");
+    ensure!(!host.outputs.is_empty(), tr::no_screens());
     WaylandSource::new(conn, queue)
         .insert(event_loop.handle())
-        .map_err(|e| anyhow::anyhow!("无法监听 Wayland 事件 {e}"))?;
+        .map_err(|e| anyhow::anyhow!(tr::wayland_events(e)))?;
     event_loop
         .handle()
         .insert_source(receiver, |msg, _, host| {
@@ -296,7 +296,7 @@ pub fn run(command: Command) -> Result<()> {
                 host.command(cmd);
             }
         })
-        .map_err(|e| anyhow::anyhow!("无法监听控制命令 {e}"))?;
+        .map_err(|e| anyhow::anyhow!(tr::control_events(e)))?;
     event_loop
         .handle()
         .insert_source(done_rx, |msg, _, host| {
@@ -305,7 +305,7 @@ pub fn run(command: Command) -> Result<()> {
                 host.dirty = true;
             }
         })
-        .map_err(|e| anyhow::anyhow!("无法监听后台任务 {e}"))?;
+        .map_err(|e| anyhow::anyhow!(tr::worker_events(e)))?;
     event_loop
         .handle()
         .insert_source(picker_rx, |msg, _, host| {
@@ -315,11 +315,17 @@ pub fn run(command: Command) -> Result<()> {
                 host.dirty = true;
             }
         })
-        .map_err(|e| anyhow::anyhow!("无法监听文件选择窗口 {e}"))?;
+        .map_err(|e| anyhow::anyhow!(tr::picker_events(e)))?;
     host.render()?;
     host.command(command);
     loop {
         host.step()?;
+        if let Some(refresh) = &tray
+            && tray_locale != Locale::current()
+        {
+            tray_locale = Locale::current();
+            let _ = refresh.send(());
+        }
         if host.app.shortcuts_only && host.app.panel != Some(crate::app::Panel::Shortcuts) {
             host.app.quit = true;
         }

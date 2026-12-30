@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use anyhow::{Context, Result, ensure};
 use rustix::event::{PollFd, PollFlags, poll};
 use smithay_client_toolkit::reexports::calloop::channel;
@@ -40,7 +41,7 @@ fn execute(job: Work) -> Result<Done> {
                     copy::Source::Bytes(png.into_boxed_slice()),
                     copy::MimeType::Specific("image/png".into()),
                 )
-                .context("无法复制图片")?;
+                .context(tr::copy_image_failed())?;
             Ok(Done::Copied)
         }
         Work::CopyText(s) => {
@@ -49,7 +50,7 @@ fn execute(job: Work) -> Result<Done> {
                     copy::Source::Bytes(s.into_bytes().into_boxed_slice()),
                     copy::MimeType::Text,
                 )
-                .context("无法复制文字")?;
+                .context(tr::copy_text_failed())?;
             Ok(Done::Copied)
         }
         Work::Paste { text_only } => read_clipboard(text_only),
@@ -69,12 +70,10 @@ fn read_clipboard(text_only: bool) -> Result<Done> {
         "image/bmp",
         "image/gif",
     ];
-    let types =
-        paste::get_mime_types(Regular, Unspecified).context("无法读取剪贴板或剪贴板为空")?;
+    let types = paste::get_mime_types(Regular, Unspecified).context(tr::no_clipboard())?;
     let image = images.iter().find(|&&m| !text_only && types.contains(m));
     let mime = image.map_or(MimeType::Text, |m| MimeType::Specific(m));
-    let (mut pipe, _) =
-        paste::get_contents(Regular, Unspecified, mime).context("请先复制图片、文字或色值")?;
+    let (mut pipe, _) = paste::get_contents(Regular, Unspecified, mime).context(tr::copy_first())?;
     let max = if image.is_some() {
         MAX_FILE as usize
     } else {
@@ -88,20 +87,20 @@ fn read_clipboard(text_only: bool) -> Result<Done> {
         let mut fds = [PollFd::new(&pipe, PollFlags::IN)];
         ensure!(
             !remaining.is_zero() && poll(&mut fds, Some(&remaining.try_into()?))? > 0,
-            "读取剪贴板超时"
+            tr::paste_timeout()
         );
         let n = pipe.read(&mut buf)?;
         if n == 0 {
             break;
         }
-        ensure!(content.len() + n <= max, "剪贴板内容过大");
+        ensure!(content.len() + n <= max, tr::paste_too_large());
         content.extend_from_slice(&buf[..n]);
     }
     if image.is_some() {
         Ok(Done::Opened(storage::decode(&content)?))
     } else {
         Ok(Done::Text(
-            String::from_utf8(content).context("剪贴板文字不是 UTF-8")?,
+            String::from_utf8(content).context(tr::paste_encoding())?,
             text_only,
         ))
     }
@@ -122,11 +121,11 @@ pub(super) fn pick(
             let dialog = rfd::FileDialog::new();
             let path = match kind {
                 Picker::Image => dialog
-                    .set_title("选择要钉住的图片")
-                    .add_filter("图片", &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
+                    .set_title(tr::choose_image())
+                    .add_filter(tr::images(), &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
                     .pick_file(),
                 Picker::Directory => {
-                    let dialog = dialog.set_title("选择 SnapPin 截图保存目录");
+                    let dialog = dialog.set_title(tr::choose_dir());
                     let dialog = if dir.is_dir() {
                         dialog.set_directory(dir)
                     } else {

@@ -1,6 +1,7 @@
 //! AppKit windows are positioned in points, Core Graphics display coordinates
 //! start at the upper left. ScreenCaptureKit delivers backing-resolution pixels.
 use super::Snapshot;
+use crate::i18n::tr;
 use crate::{
     desktop::{Desktop, Frame, Screen, check_size},
     raster::Layer,
@@ -66,20 +67,14 @@ pub fn cursor() -> Option<Pos2> {
     Some(pos2(p.x as f32, (main_height() - p.y) as f32))
 }
 
-const ACCESS: &str =
-    "请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」允许 SnapPin，退出并重新打开后再截图。";
-
 pub fn doctor() -> Result<()> {
     let bounds = CGDisplayBounds(CGMainDisplayID()).size;
-    ensure!(bounds.width > 0., "找不到连接的显示器");
-    println!(
-        "macOS · ScreenCaptureKit · 主屏 {} × {} pt",
-        bounds.width, bounds.height
-    );
+    ensure!(bounds.width > 0., tr::disconnected());
+    println!("{}", tr::mac_info(bounds.width, bounds.height));
     if CGPreflightScreenCaptureAccess() {
-        println!("已允许屏幕录制。未读取屏幕或剪贴板内容。");
+        println!("{}", tr::mac_ready());
     } else {
-        println!("尚未允许屏幕录制。{ACCESS}");
+        println!("{}", tr::mac_no_access(tr::mac_access()));
     }
     Ok(())
 }
@@ -87,7 +82,7 @@ pub fn doctor() -> Result<()> {
 pub fn request_access() -> Result<()> {
     ensure!(
         CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess(),
-        "{ACCESS}"
+        tr::mac_access()
     );
     Ok(())
 }
@@ -115,10 +110,10 @@ pub(super) fn capture(screens: Vec<Screen>, pointer: bool, smart: bool) -> Resul
         );
     }
     drop(callback);
-    let (candidates, pending) = rx.recv_timeout(left()).context("获取显示器列表超时")??;
+    let (candidates, pending) = rx.recv_timeout(left()).context(tr::displays_timeout())??;
     let mut frames = Vec::with_capacity(pending.len());
     for reply in pending {
-        frames.push(reply.recv_timeout(left()).context("读取屏幕图像超时")??);
+        frames.push(reply.recv_timeout(left()).context(tr::read_timeout())??);
     }
     Ok(Snapshot {
         desktop: Desktop { frames },
@@ -128,7 +123,7 @@ pub(super) fn capture(screens: Vec<Screen>, pointer: bool, smart: bool) -> Resul
 
 fn sc_error(error: Option<&NSError>) -> String {
     error.map_or_else(
-        || ACCESS.to_owned(),
+        || tr::mac_access().to_owned(),
         |err| format!("ScreenCaptureKit · {}", err.localizedDescription()),
     )
 }
@@ -167,7 +162,7 @@ fn start_capture(
         let display = displays
             .iter()
             .find(|display| unsafe { display.displayID() } == screen.id)
-            .context("显示器已断开，请重新截图")?;
+            .context(tr::lost_display())?;
         let (tx, rx) = mpsc::channel();
         let response = RcBlock::new(move |image: *mut CGImage, error: *mut NSError| {
             // SAFETY: both arguments are borrowed only for the duration of the callback.
@@ -204,11 +199,11 @@ fn convert(image: &CGImage, screen: Screen) -> Result<Frame> {
     let (width, height) = (w as usize, h as usize);
     ensure!(
         CGImage::width(Some(image)) == width && CGImage::height(Some(image)) == height,
-        "屏幕分辨率发生变化，请重新截图"
+        tr::resolution_changed()
     );
     let mut pixels = RgbaImage::new(w, h);
     let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))
-        .context("sRGB 色彩空间不可用")?;
+        .context(tr::srgb_unavailable())?;
     // SAFETY: the context borrows exactly height rows in this checked, tightly
     // packed allocation. It is released before the Vec is accessed again.
     let context = unsafe {
@@ -222,7 +217,7 @@ fn convert(image: &CGImage, screen: Screen) -> Result<Frame> {
             CGImageAlphaInfo::PremultipliedLast.0,
         )
     }
-    .context("无法创建截图位图")?;
+    .context(tr::capture_bitmap())?;
     let bounds = CGRect::new(CGPoint::ZERO, CGSize::new(width as f64, height as f64));
     CGContext::draw_image(Some(&context), bounds, Some(image));
     drop(context);
@@ -250,16 +245,16 @@ pub fn attributes(attrs: WindowAttributes) -> WindowAttributes {
 
 fn layer_image(frame: &Layer) -> Result<CFRetained<CGImage>> {
     let [w, h] = frame.screen.pixels.map(|value| value as usize);
-    ensure!(w * h == frame.pixels.len(), "图层尺寸不匹配");
+    ensure!(w * h == frame.pixels.len(), tr::layer_size());
     // SAFETY: egui Color32 is repr(C), one [u8; 4] in premultiplied RGBA
     // order. CFData copies the slice before the layer outlives the frame.
     let bytes = unsafe {
         std::slice::from_raw_parts(frame.pixels.as_ptr().cast::<u8>(), frame.pixels.len() * 4)
     };
     let data = CFData::from_bytes(bytes);
-    let provider = CGDataProvider::with_cf_data(Some(&data)).context("无法读取图层数据")?;
-    let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))
-        .context("无法创建图层色彩空间")?;
+    let provider = CGDataProvider::with_cf_data(Some(&data)).context(tr::layer_data())?;
+    let space =
+        CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })).context(tr::layer_color())?;
     // SAFETY: the copied provider contains all h tightly packed rows,
     // with four components per pixel and no custom decode table.
     unsafe {
@@ -277,7 +272,7 @@ fn layer_image(frame: &Layer) -> Result<CFRetained<CGImage>> {
             CGColorRenderingIntent::RenderingIntentDefault,
         )
     }
-    .context("无法创建图层图像")
+    .context(tr::layer_image())
 }
 
 pub struct Surface {
@@ -289,13 +284,13 @@ pub struct Surface {
 impl Surface {
     pub fn new(window: &Window, interactive: bool) -> Result<Self> {
         let RawWindowHandle::AppKit(handle) = window.window_handle()?.as_raw() else {
-            anyhow::bail!("AppKit 窗口不可用");
+            anyhow::bail!(tr::appkit_window());
         };
         // SAFETY: called on the main thread, and the owning winit Window
         // outlives this surface. Retain the NSWindow and use a child layer
         // so NSView redraws do not erase the presented image.
         let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
-        let window = view.window().context("无法获取原生窗口")?;
+        let window = view.window().context(tr::native_window())?;
         window.setOpaque(false);
         window.setIgnoresMouseEvents(!interactive);
         window.setHidesOnDeactivate(false);
@@ -309,7 +304,7 @@ impl Surface {
         view.setWantsLayer(true);
         let layer = CALayer::layer();
         view.layer()
-            .context("无法创建原生图层")?
+            .context(tr::native_layer())?
             .addSublayer(&layer);
         Ok(Self {
             window,

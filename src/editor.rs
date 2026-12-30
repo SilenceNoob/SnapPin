@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
@@ -461,7 +462,7 @@ impl Editor {
         if let Some(preview) = &self.preview {
             return Ok(preview.image.clone());
         }
-        let r = self.rect.context("请先选择截图范围")?;
+        let r = self.rect.context(tr::select_first())?;
         let raw = self.desktop.crop(r)?;
         Ok(Arc::new(markup::render(raw, r, &self.marks, fonts)))
     }
