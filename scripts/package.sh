@@ -14,7 +14,7 @@ mkdir -p "$stage/$name"/{assets,scripts}
 install -m 755 "$binary" "$stage/$name/snappin"
 install -m 755 scripts/install.sh "$stage/$name/scripts/"
 install -m 644 assets/{snappin.desktop,snappin.svg,niri.kdl,FONT-LICENSE.txt} "$stage/$name/assets/"
-install -m 644 README.md "$stage/$name/"
+install -m 644 README.md README.zh-CN.md "$stage/$name/"
 cp -R docs "$stage/$name/"
 tar -C "$stage" --owner=0 --group=0 -czf "$stage/$name.tar.gz" "$name"
 (cd "$stage" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
