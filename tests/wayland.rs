@@ -723,6 +723,72 @@ fn niri_language_preference_switches_live_and_survives_restart() {
 }
 
 #[test]
+#[ignore = "requires headless sway, niri, grim, gio and desktop-file-validate"]
+fn niri_start_at_login_is_quiet_reversible_and_respects_external_changes() {
+    let mut lab = Lab::create(true);
+    let mouse = Mouse::new(&lab.display, 1440, 900);
+    let root = lab.root.path().to_owned();
+    let config = root.join("config/niri/config.kdl");
+    let original = fs::read(&config).unwrap();
+    let entry = root.join("config/autostart/snappin.desktop");
+    let exe = root.join("应用 程序 (1)/snappin");
+    fs::create_dir(exe.parent().unwrap()).unwrap();
+    fs::copy(EXE, &exe).unwrap();
+    let desktop = lab.image();
+    lab.spawn(lab.command(exe.to_str().unwrap()));
+    delay(550);
+    mouse.click(931, 257);
+    let switch = |lab: &Lab| {
+        mouse.to(80, 70);
+        imageops::crop_imm(&lab.image(), 946, 532, 44, 28).to_image()
+    };
+    let off = switch(&lab);
+    assert!(!entry.parent().unwrap().exists());
+    mouse.click(969, 546);
+    let on = switch(&lab);
+    assert_ne!(off, on);
+    let registered = fs::read_to_string(&entry).unwrap();
+    assert!(registered.contains(&format!("Exec=\"{}\" daemon\n", exe.display())));
+    lab.run("desktop-file-validate", &[entry.to_str().unwrap()]);
+    assert!(!root.join("config/snappin/settings.json").exists());
+    lab.app("quit");
+    let session = await_path(&root, "snappin-", Path::new(""));
+    assert!(!session.join("control.sock").exists());
+
+    // Let a desktop entry parser launch the program, including the quoted path.
+    let result = lab
+        .command("gio")
+        .arg("launch")
+        .arg(&entry)
+        .status()
+        .unwrap();
+    assert!(result.success());
+    await_path(&session, "control.sock", Path::new(""));
+    delay(350);
+    same(&lab.image(), &desktop);
+    lab.app("hub");
+    mouse.click(931, 257);
+    same(&switch(&lab), &on);
+    mouse.click(480, 546);
+    same(&switch(&lab), &off);
+    assert!(!entry.exists());
+
+    // A user edit after the panel opened must not be overwritten, even on retry.
+    let custom = format!("{registered}Hidden=true\n");
+    fs::write(&entry, &custom).unwrap();
+    mouse.click(968, 546);
+    mouse.click(968, 546);
+    assert_eq!(fs::read_to_string(&entry).unwrap(), custom);
+    fs::remove_file(&entry).unwrap();
+    lab.app("hub");
+    mouse.click(931, 257);
+    same(&switch(&lab), &off);
+    assert_eq!(fs::read(&config).unwrap(), original);
+    assert!(!entry.exists());
+    lab.app("quit");
+}
+
+#[test]
 #[ignore = "requires headless sway, niri, grim, wtype, wl-clipboard, dbus-daemon and gdbus"]
 fn tray_on_private_bus() {
     let mut lab = Lab::create(true);
@@ -1169,6 +1235,11 @@ fn small_display_uses_matching_hit_regions() {
         serde_json::from_slice::<serde_json::Value>(&saved).unwrap()["language"],
         "zh-CN"
     );
+    let login = lab.root.path().join("config/autostart/snappin.desktop");
+    mouse.click(423, 251);
+    assert!(login.is_file());
+    mouse.click(423, 251);
+    assert!(!login.exists());
     lab.app("hub");
     mouse.click(130, 97);
     delay(220);

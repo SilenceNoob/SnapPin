@@ -10,7 +10,7 @@ SnapPin keeps screenshots, notes, and color swatches above your other windows. C
 
 ## Quick start
 
-SnapPin 0.5.0 is built with Rust and egui. It supports English and Simplified Chinese on Windows, macOS and Linux.
+SnapPin 0.6.0 is built with Rust and egui. It supports English and Simplified Chinese on Windows, macOS and Linux.
 
 If you have the source code, [build SnapPin for your platform](#build-from-source). If you have a packaged build, extract it first.
 
@@ -27,6 +27,16 @@ The Windows build is unsigned. The Mac app has an ad hoc signature and hasn't be
 Open [**Preferences → Language**](docs/images/preferences-en.png) using the sliders icon in the upper right. Choose **Follow system** (the default), **简体中文** or **English**. The panel, tools and tray or menu bar update immediately. SnapPin saves the choice in `settings.json` and keeps your pins and history intact.
 
 **Follow system** uses the first supported language in your system preferences. All Chinese variants use Simplified Chinese. If no supported language is available, SnapPin uses English. System dialogs and messages from the OS can still follow the desktop language.
+
+### Start at login
+
+Turn on [**Preferences → Start at login**](docs/images/preferences-en.png) to run SnapPin in the background the next time you sign in. It is off by default. Open the hub from the tray, the Mac menu bar or `snappin hub`. Turning the option off keeps the current session, pins and history intact.
+
+- **Linux** uses [XDG Autostart](https://specifications.freedesktop.org/autostart/latest/) in `$XDG_CONFIG_HOME/autostart/snappin.desktop` (normally `~/.config/autostart/snappin.desktop`). A standard systemd niri session reads this file. Other compositors need an XDG autostart runner. Use only one startup method if you already launch SnapPin from your compositor config.
+- **Windows** uses the current user's `SnapPin` [Run entry](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys). If Windows blocks it, check **Settings → Apps → Startup**.
+- **macOS** uses the [main app login item](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp). Open the packaged `SnapPin.app` from Applications and allow it in **System Settings → General → Login Items** if prompted.
+
+Reopen Preferences to refresh the registration. Turn the option off before moving or removing SnapPin. After a move, launch the new copy and turn the option back on.
 
 ### Make your first pin
 
@@ -124,7 +134,7 @@ If the main config is a symlink or hard link, or the managed file has been edite
 - **Pins and recent captures** live in memory. Quitting clears both. Disabling **History** clears recent captures immediately and leaves existing pins in place. History holds up to 16 images or 192 MiB, whichever limit comes first.
 - **Screen and clipboard data** are read when you request a capture or paste. SnapPin processes them locally and doesn't upload your images, text, or window information. Your clipboard manager may keep its own copies.
 
-Preferences are stored in `settings.json` in the following directories. On Windows and macOS, `hotkeys.json` lives alongside it.
+SnapPin reads the login item from the system and stores other preferences in `settings.json` in the following directories. On Windows and macOS, `hotkeys.json` lives alongside it.
 
 | System | Settings directory |
 | --- | --- |
@@ -174,7 +184,7 @@ cargo build --release --locked
 .\target\release\snappin.exe
 ```
 
-To create `SnapPin-0.5.0-windows-x86_64.zip`, run `py -3 scripts/package-desktop.py windows`. With the `x86_64-pc-windows-gnu` Rust target, a MinGW-w64 linker, and `windres`, use `python3 scripts/package-desktop.py windows-gnu` instead.
+To create `SnapPin-0.6.0-windows-x86_64.zip`, run `py -3 scripts/package-desktop.py windows`. With the `x86_64-pc-windows-gnu` Rust target, a MinGW-w64 linker, and `windres`, use `python3 scripts/package-desktop.py windows-gnu` instead.
 
 ### macOS
 
@@ -184,7 +194,7 @@ Install the Xcode Command Line Tools and a macOS 14 or newer SDK. To run on the 
 MACOSX_DEPLOYMENT_TARGET=14.0 cargo run --release --locked -- hub
 ```
 
-To build `SnapPin-0.5.0-macos-universal.zip` for both Apple silicon and Intel, install both Rust targets and run the packaging script. It uses `lipo` to combine the binaries and `codesign` to apply and verify an ad hoc signature.
+To build `SnapPin-0.6.0-macos-universal.zip` for both Apple silicon and Intel, install both Rust targets and run the packaging script. It uses `lipo` to combine the binaries and `codesign` to apply and verify an ad hoc signature.
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -203,17 +213,17 @@ cargo build --release --locked
 
 The compositor must support Layer Shell, wlr-screencopy, viewporter, and `wl_shm`. Clipboard integration also requires ext or wlr data control. Window detection on Linux uses niri IPC. File dialogs use XDG Desktop Portal with a Zenity fallback. `xdg-open` opens the save folder. X11 is unsupported.
 
-Run `./scripts/package.sh` to create the archive, named `SnapPin-0.5.0-linux-x86_64.tar.gz` on x86_64. To install locally from a release build or an extracted archive, preview the paths first.
+Run `./scripts/package.sh` to create the archive, named `SnapPin-0.6.0-linux-x86_64.tar.gz` on x86_64. To install locally from a release build or an extracted archive, preview the paths first.
 
 ```sh
 ./scripts/install.sh --dry-run
 ./scripts/install.sh
 ```
 
-The installer places the executable, desktop entry, icon, and [niri shortcut example](assets/niri.kdl) under `~/.local`. It leaves your shortcuts and login settings alone. Use `--prefix /absolute/path` for a different location or `--force` to replace existing files. To uninstall, disable managed niri shortcuts and remove the four paths shown by `--dry-run` with the same prefix.
+The installer places the executable, desktop entry, icon, and [niri shortcut example](assets/niri.kdl) under `~/.local`. It leaves your shortcuts and login settings alone. Use `--prefix /absolute/path` for a different location or `--force` to replace existing files. To uninstall, turn off Start at login, disable managed niri shortcuts and remove the four paths shown by `--dry-run` with the same prefix.
 
 ## Project notes
 
-Scrolling capture, OCR, HDR color management, and restoring pins across restarts are outside the scope of 0.5.0. The [desktop guide](docs/DESKTOP.md), [design notes](docs/PLAN.md), and [test report](docs/TESTING.md) are available in Chinese.
+Scrolling capture, OCR, HDR color management, and restoring pins across restarts are outside the scope of 0.6.0. The [desktop guide](docs/DESKTOP.md), [design notes](docs/PLAN.md), and [test report](docs/TESTING.md) are available in Chinese.
 
 Windows and macOS include a subset of Noto Sans CJK SC for the interface, distributed under the [SIL Open Font License](assets/FONT-LICENSE.txt). Normal builds use the checked-in assets. Maintainers can regenerate the icons and font subset on Linux with `scripts/desktop-icons.sh` and `scripts/subset-font.sh`.

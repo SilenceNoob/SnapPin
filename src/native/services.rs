@@ -93,6 +93,7 @@ pub(super) fn worker(proxy: Proxy) -> Result<mpsc::SyncSender<Work>> {
 
 fn execute(proxy: &Proxy, work: Work) -> Result<Done> {
     match work {
+        Work::Autostart(task) => Ok(Done::Autostart(task.run())),
         Work::Open(path) => Ok(Done::Opened(storage::load(&path)?)),
         Work::Save(image, dir) => Ok(Done::Saved(storage::save(&image, &dir)?)),
         Work::Settings(settings) => {

@@ -67,6 +67,12 @@ messages! {
     history => "History", "截图历史";
     history_hint => "This session only. Turning this off clears history.", "仅保留本次会话，关闭会清空历史";
     theme_hint => "Use a light panel, toolbar and menus", "同步切换控制台、工具栏与菜单";
+    autostart => "Start at login", "开机自启动";
+    autostart_hint => "Run in the background when you sign in", "登录后在后台运行，不弹出控制台";
+    login_retry => "Unavailable. Click to check again.", "暂时不可用，点击重新检测";
+    login_check_failed(reason) => "Cannot check the login item. {reason}", "无法检查启动项。{reason}";
+    login_change_failed(reason) => "Cannot update the login item. {reason}", "无法更改启动项。{reason}";
+    login_changed => "The login item changed elsewhere. Check it and try again.", "启动项已在别处更改，请核对后重试";
     change_folder => "Change", "更改目录";
     reset_folder => "Restore the default save folder", "恢复默认保存目录";
     capture_section => "Capture", "截图";
@@ -115,6 +121,29 @@ messages! {
     clear_history => "Clear history", "清空截图历史";
     previous_page => "Previous page", "上一页";
     next_page => "Next page", "下一页";
+}
+
+#[cfg(not(target_os = "macos"))]
+messages! {
+    login_other => "Another copy is linked. Turn off to unlink it.", "已关联其他路径，关闭后可重新启用";
+    login_path => "Move SnapPin to a supported path and reopen it.", "请将 SnapPin 移到支持的路径后重新打开";
+    login_conflict => "The existing SnapPin startup entry has custom settings. It was left intact.", "已有同名启动项或内容已修改，已保留原设置";
+}
+
+#[cfg(target_os = "macos")]
+messages! {
+    login_approval => "Allow in System Settings → Login Items", "请在系统设置的登录项中允许 SnapPin";
+    login_bundle => "Open SnapPin.app from Applications to manage login items.", "请从「应用程序」打开 SnapPin.app 来管理登录项";
+}
+
+#[cfg(windows)]
+messages! {
+    login_approval => "Allow in Settings → Apps → Startup", "请在系统设置的「应用 → 启动」中允许 SnapPin";
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+messages! {
+    login_remove => "Remove the login item", "移除登录项";
 }
 
 // Shortcut editor

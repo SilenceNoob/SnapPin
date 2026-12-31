@@ -247,6 +247,15 @@ impl App {
             Action::Toggle => self.command(Command::Toggle),
             Action::Restore => self.command(Command::Restore),
             Action::Unlock => self.command(Command::Unlock),
+            Action::Autostart => {
+                if let Some(status) = self.autostart.take() {
+                    let task = match status {
+                        Ok(status) => autostart::Task::Toggle(status),
+                        Err(_) => autostart::Task::Inspect,
+                    };
+                    self.submit(Work::Autostart(task));
+                }
+            }
             Action::Language(language) => {
                 language.activate();
                 if self.settings.language != language {

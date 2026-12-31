@@ -8,6 +8,7 @@ use std::{
 };
 
 use crate::{
+    autostart,
     desktop::{Desktop, Screen, nearest},
     editor::{Editor, Origin},
     fonts::{Fonts, color_code},
@@ -101,6 +102,7 @@ pub enum Action {
     Restore,
     Unlock,
     Setting(Setting),
+    Autostart,
     Language(Language),
     Shortcut(shortcuts::Button),
     Page(i8),
@@ -130,6 +132,8 @@ pub struct App {
     pub quit: bool,
     pub request_snip: bool,
     pub settings: Settings,
+    /// None while a login item query or change is in flight.
+    pub autostart: Option<Result<autostart::Status, String>>,
     pub shortcuts: Shortcuts,
     pub shortcuts_only: bool,
     pub editor: Option<Editor>,
@@ -179,6 +183,7 @@ impl App {
             page: 0,
             pointer: None,
             settings: config.unwrap_or_default(),
+            autostart: Some(Ok(autostart::Status::Off)),
             shortcuts: Shortcuts::default(),
             shortcuts_only: false,
             pins: vec![],
@@ -356,13 +361,14 @@ impl App {
 
     fn submit(&mut self, job: Work) {
         if let Err(error) = self.jobs.try_send(job) {
-            if matches!(
-                error,
-                std::sync::mpsc::TrySendError::Full(Work::Shortcuts(_))
-                    | std::sync::mpsc::TrySendError::Disconnected(Work::Shortcuts(_))
-            ) {
+            use std::sync::mpsc::TrySendError::{Disconnected, Full};
+            let (Full(job) | Disconnected(job)) = error;
+            if matches!(job, Work::Shortcuts(_)) {
                 self.shortcuts.completed(Err(tr::busy().into()));
                 return;
+            }
+            if matches!(job, Work::Autostart(_)) {
+                self.autostart = Some(Err(tr::busy().into()));
             }
             self.notify(tr::busy(), true)
         } else {
@@ -394,6 +400,12 @@ impl App {
             return;
         }
         match result {
+            Ok(Done::Autostart(report)) => {
+                self.autostart = Some(report.status);
+                if let Some(error) = report.error {
+                    self.notify(error, true);
+                }
+            }
             Ok(Done::Shortcuts(report)) => self.shortcuts.completed(*report),
             Ok(Done::Opened(image)) => self.new_pin(image, None),
             Ok(Done::Text(s, true)) => {
@@ -590,6 +602,9 @@ impl App {
             Language::System.activate();
         }
         self.shortcuts.stop_recording();
+        if panel == Panel::Settings && self.autostart.take().is_some() {
+            self.submit(Work::Autostart(autostart::Task::Inspect));
+        }
         // Load the saved labels once, off the UI thread. Opening the
         // shortcut editor always checks the configuration again.
         let first_home = panel == Panel::Home

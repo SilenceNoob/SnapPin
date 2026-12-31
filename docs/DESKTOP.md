@@ -1,10 +1,16 @@
-# SnapPin 0.5.0 · Desktop / 桌面版
+# SnapPin 0.6.0 · Desktop / 桌面版
 
 ## Language · 界面语言
 
 Open **Preferences → Language** using the sliders icon at the top right. Choose **Follow system** (default), **简体中文** or **English**. The interface and tray or menu bar update immediately. SnapPin remembers your choice. Chinese locales use Simplified Chinese. If no supported language matches, SnapPin uses English.
 
 点击控制台右上角的调节图标，在 **偏好设置 → 语言** 中选择 **跟随系统**（默认）、**简体中文** 或 **English**。界面和托盘或菜单栏立即更新，重启后保留选择。各中文地区均显示简体中文，未匹配时使用英文。
+
+## Start at login · 开机自启动
+
+**Preferences → Start at login** is off by default. Enable it to run in the background at your next sign-in. If prompted, allow SnapPin in **Settings → Apps → Startup** on Windows or **System Settings → General → Login Items** on macOS. Use the packaged `SnapPin.app` on a Mac. Reopen Preferences to see changes made in system settings. Turn off this option before moving or uninstalling SnapPin.
+
+**偏好设置 → 开机自启动** 默认关闭。启用后，下次登录桌面时 SnapPin 会在后台运行，不弹出控制台。若系统要求批准，请在 Windows 的 **设置 → 应用 → 启动** 或 Mac 的 **系统设置 → 通用 → 登录项** 中允许 SnapPin。Mac 请使用打包好的 `SnapPin.app`。重新打开偏好设置可刷新状态。移动或卸载前请先关闭此选项。关闭不会清空当前钉图或截图历史。
 
 ## Getting started
 
@@ -39,7 +45,7 @@ Open **Preferences → Language** using the sliders icon at the top right. Choos
 
 推荐使用 Ctrl+Alt+A 截图、Ctrl+Alt+V 钉剪贴板、Ctrl+Alt+H 显隐全部钉图、Ctrl+Alt+P 打开控制台。Mac 的 Alt 对应 Option，推荐组合中的 Ctrl 仍指 Control。全局按键仅在 SnapPin 运行时生效，退出自动释放，下一次启动会重新注册。系统拒绝注册时请换一个组合。
 
-偏好设置和已启用的按键分别在 `settings.json`、`hotkeys.json` 中。Windows 目录为 `%APPDATA%\snappin`，macOS 为 `~/Library/Application Support/snappin`。程序不会自动设置登录启动。
+除系统管理的登录项外，其他偏好设置和已启用的按键分别在 `settings.json`、`hotkeys.json` 中。Windows 目录为 `%APPDATA%\snappin`，macOS 为 `~/Library/Application Support/snappin`。
 
 ## 命令行
 

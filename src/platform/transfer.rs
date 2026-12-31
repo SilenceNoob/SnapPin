@@ -28,6 +28,7 @@ pub(super) fn start(notify: channel::Sender<Result<Done>>) -> Result<SyncSender<
 
 fn execute(job: Work) -> Result<Done> {
     match job {
+        Work::Autostart(task) => Ok(Done::Autostart(task.run())),
         Work::Shortcuts(task) => Ok(Done::Shortcuts(Box::new(
             super::hotkeys::run(task).map_err(|e| e.to_string()),
         ))),

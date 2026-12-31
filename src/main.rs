@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod app;
+mod autostart;
 mod desktop;
 mod editor;
 mod fonts;

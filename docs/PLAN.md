@@ -93,7 +93,17 @@ M0 至 M4 已落实到代码、项目内 Linux 成品、可选安装脚本和[�
 - `src/i18n/tr.rs` 把每条英文和中文文案配对，带参数的模板由 Rust 在编译时核对。主界面和后台任务共享当前语言。菜单通过 D-Bus 刷新或在原生菜单项上更新文字。语言切换不改写截图、便签、标注、快捷键文件或桌面设置。
 - 三个平台优先使用系统字体。内置字体覆盖中文界面，完整的中文标注和便签仍建议安装系统中文字体。
 
-## 8. 后续验证方向
+## 8. 0.6.0 的开机自启动
+
+偏好设置提供默认关闭的开关，针对当前用户的图形登录会话。打开设置时只读检查，用户点击开关后才更改登录项。读写交给现有后台队列，操作期间暂停重复点击，完成后重新读取系统状态。登录项独立于 `settings.json`，改动主题、语言或快捷键不会重新启用已删除的启动项。
+
+- Linux 通过 [XDG Autostart](https://specifications.freedesktop.org/autostart/latest/) 登记绝对路径和 `daemon` 参数。程序只管理带有自身标记且符合原格式的个人启动项，拒绝替换符号链接、硬链接和手写配置，保留 niri 的快捷键和启动命令。
+- Windows 通过当前用户的 [Run 项](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) 登记带引号的可执行路径和 `daemon` 参数。只读检查系统禁用标记，不更改用户在系统中的授权。
+- macOS 使用 [SMAppService.mainApp](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp) 注册打包的主应用。首次启动时检查打开应用事件，区分登录唤起和普通启动。等待批准时显示系统设置入口说明，移除登录项不终止当前进程。
+
+登录启动沿用已有单实例与后台模式。不会自动截图、读取剪贴板或恢复历史。已登记的全局快捷键按各平台既有规则生效。
+
+## 9. 后续验证方向
 
 - 在 Windows 和 Mac 实机上复查混合缩放、热插拔、全屏与空间切换、输入法和权限提示。尤其要分别检查首次授权、拒绝及重新授权时的体验。
 - 其他 Wayland 桌面优先验证已有协议，再试验 GNOME 和 KDE 的截图门户、授权流程与窗口置顶能力。

@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     app::{Panel, Picker, PinAction, RecentAction, Setting},
+    autostart::Status,
     i18n::{Language, tr},
     picture::{fit, uv},
 };
@@ -414,6 +415,83 @@ impl View<'_> {
         }
     }
 
+    fn preference_row(&mut self, r: Rect, label: &str, desc: &str, action: Action) -> bool {
+        let over = self.zone(r, action) && action != Action::Block;
+        if over {
+            self.p.rect_filled(r, 11, self.t.sub);
+        }
+        text(
+            &self.p,
+            r.left_center() + vec2(12., 0.),
+            Align2::LEFT_CENTER,
+            label,
+            15.,
+            self.t.text,
+        );
+        text(
+            &self.p,
+            r.left_center() + vec2(144., 0.),
+            Align2::LEFT_CENTER,
+            desc,
+            14.,
+            self.t.muted,
+        );
+        over
+    }
+
+    fn switch(&self, r: Rect, value: bool) {
+        let t = self.t;
+        let toggle = Rect::from_center_size(r.right_center() - vec2(32., 0.), vec2(39., 22.));
+        self.p
+            .rect_filled(toggle, 11, if value { t.primary } else { t.switch_off });
+        self.p.circle_filled(
+            toggle.center() + vec2(if value { 8.5 } else { -8.5 }, 0.),
+            8.,
+            if value { t.on_primary } else { WHITE },
+        );
+    }
+
+    fn autostart_row(&mut self, r: Rect) {
+        let label = tr::autostart();
+        let center = r.right_center() - vec2(32., 0.);
+        match &self.app.autostart {
+            None => {
+                self.preference_row(r, label, tr::checking(), Action::Block);
+                icon(&self.p, Icon::More, center, 18., self.t.muted);
+            }
+            Some(Err(error)) => {
+                if self.preference_row(r, label, tr::login_retry(), Action::Autostart) {
+                    self.tip = Some((r, error.clone()));
+                }
+                icon(&self.p, Icon::Redo, center, 18., self.t.icon);
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            Some(Ok(Status::NeedsApproval)) => {
+                // The OS has blocked an existing registration. Offer removal
+                // separately from the instructions for granting consent.
+                self.preference_row(r, label, tr::login_approval(), Action::Block);
+                self.button(
+                    Rect::from_center_size(center, vec2(39., 28.)),
+                    Icon::Undo,
+                    Action::Autostart,
+                    tr::login_remove(),
+                    false,
+                );
+            }
+            #[cfg(not(target_os = "macos"))]
+            Some(Ok(Status::OtherCopy(path))) => {
+                if self.preference_row(r, label, tr::login_other(), Action::Autostart) {
+                    self.tip = Some((r, path.display().to_string()));
+                }
+                self.switch(r, true);
+            }
+            Some(Ok(status)) => {
+                self.preference_row(r, label, tr::autostart_hint(), Action::Autostart);
+                self.switch(r, *status == Status::On);
+            }
+        }
+    }
+
     fn preferences(&mut self, a: Pos2) {
         let p = self.p.clone();
         let t = self.t;
@@ -455,37 +533,13 @@ impl View<'_> {
         .into_iter()
         .enumerate()
         {
-            let r = at(a, 24., 166. + i as f32 * 34., 560., 33.);
-            let over = self.zone(r, Action::Setting(setting));
-            if over {
-                p.rect_filled(r, 11, t.sub);
-            }
-            text(
-                &p,
-                r.left_center() + vec2(12., 0.),
-                Align2::LEFT_CENTER,
-                label,
-                15.,
-                t.text,
-            );
-            text(
-                &p,
-                r.left_center() + vec2(144., 0.),
-                Align2::LEFT_CENTER,
-                desc,
-                14.,
-                t.muted,
-            );
-            let toggle = Rect::from_center_size(r.right_center() - vec2(32., 0.), vec2(39., 22.));
-            p.rect_filled(toggle, 11, if value { t.primary } else { t.switch_off });
-            p.circle_filled(
-                toggle.center() + vec2(if value { 8.5 } else { -8.5 }, 0.),
-                8.,
-                if value { t.on_primary } else { WHITE },
-            );
+            let r = at(a, 24., 164. + i as f32 * 30., 560., 29.);
+            self.preference_row(r, label, desc, Action::Setting(setting));
+            self.switch(r, value);
         }
+        self.autostart_row(at(a, 24., 314., 560., 29.));
         let custom = settings.save_dir.is_some();
-        let path = at(a, 24., 342., if custom { 516. } else { 560. }, 40.);
+        let path = at(a, 24., 348., if custom { 516. } else { 560. }, 40.);
         let over = self.zone(path, Action::Pick(Picker::Directory));
         p.rect_filled(path, 10, if over { t.hover } else { t.sub });
         icon(
@@ -525,7 +579,7 @@ impl View<'_> {
         );
         if custom {
             self.button(
-                at(a, 546., 344., 36., 36.),
+                at(a, 546., 350., 36., 36.),
                 Icon::Undo,
                 Action::DefaultDirectory,
                 tr::reset_folder(),

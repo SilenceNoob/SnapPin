@@ -10,7 +10,7 @@ SnapPin 可以把截图、便签和色卡钉在其他窗口上方。框选屏幕
 
 ## 快速上手
 
-SnapPin 0.5.0 使用 Rust 和 egui 开发，Windows、macOS 和 Linux 均支持简体中文和英文。
+SnapPin 0.6.0 使用 Rust 和 egui 开发，Windows、macOS 和 Linux 均支持简体中文和英文。
 
 如果你下载的是源码，请先[按平台构建](#从源码构建)。如果已经拿到发行包，解压后按下表启动。
 
@@ -27,6 +27,16 @@ Windows 版未签名。Mac 版使用临时签名，未经 Apple 公证，系统�
 点击控制台右上角的调节图标，在 [**偏好设置 → 语言**](docs/images/preferences-zh.png) 中选择 **跟随系统**（默认）、**简体中文** 或 **English**。英文界面中的入口为 [**Preferences → Language**](docs/images/preferences-en.png)。切换后，控制台、工具栏、托盘或菜单栏立即更新。程序会把选择记在 `settings.json` 中，保留当前钉图和历史记录。
 
 **跟随系统** 会按系统的语言偏好顺序选择首个支持的语言。各中文地区均显示简体中文，未匹配到支持的语言时显示英文。系统对话框和操作系统返回的消息可能仍使用系统语言。
+
+### 开机自启动
+
+在 [**偏好设置 → 开机自启动**](docs/images/preferences-zh.png) 打开开关。下次登录桌面时，SnapPin 会在后台运行，不弹出控制台。此选项默认关闭。可通过托盘、Mac 菜单栏或 `snappin hub` 唤出控制台。关闭开关后，当前进程、钉图和本次截图历史都会保留。
+
+- **Linux** 使用 [XDG 自启动](https://specifications.freedesktop.org/autostart/latest/)，文件位于 `$XDG_CONFIG_HOME/autostart/snappin.desktop`，通常是 `~/.config/autostart/snappin.desktop`。用 systemd 启动的标准 niri 会话会读取它。其他桌面需支持 XDG 自启动。若已在合成器配置中手动启动 SnapPin，两种方式选一种即可。
+- **Windows** 使用当前用户的 [Run 启动项](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) `SnapPin`。若系统已禁用，请检查 **设置 → 应用 → 启动**。
+- **macOS** 使用[应用登录项](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp)。请从“应用程序”打开打包好的 `SnapPin.app`，如需授权，前往 **系统设置 → 通用 → 登录项** 允许 SnapPin。
+
+重新打开偏好设置可刷新启动项状态。移动或卸载程序前请先关闭开关。移动后，从新位置运行 SnapPin 并重新开启即可。
 
 ### 钉住第一张截图
 
@@ -124,7 +134,7 @@ SnapPin 会检查 niri 主配置和引用的文件，在应用改动前运行 `n
 - **钉图和最近截图** 保存在内存中，退出后清空。关闭 **截图历史** 会立即清空历史记录，已钉住的图片仍保留在屏幕上。历史最多保留 16 张图，合计不超过 192 MiB。
 - **屏幕和剪贴板内容** 只在你触发截图或粘贴时读取。SnapPin 在本机处理这些数据，不上传图片、文字或窗口信息。系统剪贴板管理器可能会另外保留副本。
 
-偏好设置写入以下目录中的 `settings.json`。Windows 和 macOS 的 `hotkeys.json` 也放在同一目录。
+开机自启动状态从系统读取。其他偏好设置写入以下目录中的 `settings.json`。Windows 和 macOS 的 `hotkeys.json` 也放在同一目录。
 
 | 系统 | 设置目录 |
 | --- | --- |
@@ -174,7 +184,7 @@ cargo build --release --locked
 .\target\release\snappin.exe
 ```
 
-运行 `py -3 scripts/package-desktop.py windows` 可生成 `SnapPin-0.5.0-windows-x86_64.zip`。如果使用 MinGW-w64，配置好 `x86_64-pc-windows-gnu` Rust 目标、链接器和 `windres`，再运行 `python3 scripts/package-desktop.py windows-gnu`。
+运行 `py -3 scripts/package-desktop.py windows` 可生成 `SnapPin-0.6.0-windows-x86_64.zip`。如果使用 MinGW-w64，配置好 `x86_64-pc-windows-gnu` Rust 目标、链接器和 `windres`，再运行 `python3 scripts/package-desktop.py windows-gnu`。
 
 ### macOS
 
@@ -184,7 +194,7 @@ cargo build --release --locked
 MACOSX_DEPLOYMENT_TARGET=14.0 cargo run --release --locked -- hub
 ```
 
-要生成兼容 Apple 芯片和 Intel 的 `SnapPin-0.5.0-macos-universal.zip`，先安装两种 Rust 目标，再运行打包脚本。脚本用 `lipo` 合并可执行文件，再用 `codesign` 添加并验证临时签名。
+要生成兼容 Apple 芯片和 Intel 的 `SnapPin-0.6.0-macos-universal.zip`，先安装两种 Rust 目标，再运行打包脚本。脚本用 `lipo` 合并可执行文件，再用 `codesign` 添加并验证临时签名。
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -203,17 +213,17 @@ cargo build --release --locked
 
 合成器需要支持 Layer Shell、wlr-screencopy、viewporter 和 `wl_shm`。剪贴板功能还需要 ext 或 wlr data control。Linux 版通过 niri IPC 识别窗口。文件选择器优先使用 XDG Desktop Portal，缺少服务时可用 Zenity 回退。打开保存目录需要 `xdg-open`。当前不支持 X11。
 
-运行 `./scripts/package.sh` 可生成发行包，在 x86_64 上文件名为 `SnapPin-0.5.0-linux-x86_64.tar.gz`。可在完成发布构建的源码目录或解压后的发行包目录中安装。先预览目标路径，再执行安装。
+运行 `./scripts/package.sh` 可生成发行包，在 x86_64 上文件名为 `SnapPin-0.6.0-linux-x86_64.tar.gz`。可在完成发布构建的源码目录或解压后的发行包目录中安装。先预览目标路径，再执行安装。
 
 ```sh
 ./scripts/install.sh --dry-run
 ./scripts/install.sh
 ```
 
-安装脚本将可执行文件、菜单入口、图标和 [niri 绑定示例](assets/niri.kdl) 放到 `~/.local` 下，保留原有快捷键和登录启动设置。用 `--prefix /absolute/path` 指定其他安装位置，更新已有文件时可加 `--force`。卸载前先停用程序管理的 niri 快捷键，再按相同安装前缀下 `--dry-run` 列出的路径移除这四个文件。
+安装脚本将可执行文件、菜单入口、图标和 [niri 绑定示例](assets/niri.kdl) 放到 `~/.local` 下，保留原有快捷键和登录启动设置。用 `--prefix /absolute/path` 指定其他安装位置，更新已有文件时可加 `--force`。卸载前先关闭开机自启动并停用程序管理的 niri 快捷键，再按相同安装前缀下 `--dry-run` 列出的路径移除这四个文件。
 
 ## 项目说明
 
-0.5.0 暂不支持滚动长截图、OCR、HDR 色彩管理和跨重启恢复钉图。更多信息见[桌面版快速上手](docs/DESKTOP.md)、[调研与实现计划](docs/PLAN.md)和[验证记录](docs/TESTING.md)。
+0.6.0 暂不支持滚动长截图、OCR、HDR 色彩管理和跨重启恢复钉图。更多信息见[桌面版快速上手](docs/DESKTOP.md)、[调研与实现计划](docs/PLAN.md)和[验证记录](docs/TESTING.md)。
 
 Windows 和 macOS 内置一份 Noto Sans CJK SC 界面字体子集，遵循 [SIL 开源字体许可证](assets/FONT-LICENSE.txt)。正常构建直接使用仓库中的资源。维护者可在 Linux 上运行 `scripts/desktop-icons.sh` 和 `scripts/subset-font.sh` 重新生成图标和字体子集。

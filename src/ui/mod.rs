@@ -240,9 +240,13 @@ impl View<'_> {
             return;
         };
         let screen = nearest(&self.app.screens, anchor.center()).rect.shrink(8.);
-        let galley = self
-            .p
-            .layout_no_wrap(label, FontId::proportional(13.), self.t.text);
+        // Settings can show a full executable path or a system error.
+        let galley = self.p.layout(
+            label,
+            FontId::proportional(13.),
+            self.t.text,
+            (screen.width() - 20.).clamp(80., 520.),
+        );
         let size = galley.size() + vec2(20., 12.);
         let mut center = anchor.center_top() - vec2(0., size.y / 2. + 11.);
         if center.y - size.y / 2. < screen.top() {

@@ -77,6 +77,19 @@ wine SnapPin.exe --help > help-en.txt
 cmp help-system.txt help-en.txt
 xdotool mousemove 650 361 click 1
 wait_for grep -Fq '"language": "system"' "$settings"
+# Test the current user's actual Run value only inside this disposable prefix.
+run_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+login_item() { wine reg query "$run_key" /v SnapPin 2>/dev/null; }
+no_login_item() { ! login_item >/dev/null; }
+registered() { login_item | grep -F "\"$exe\" daemon" >/dev/null; }
+exe=$(winepath -w "$PWD/SnapPin.exe")
+no_login_item
+xdotool mousemove 968 546 click 1
+wait_for registered
+xdotool mousemove 480 546 click 1
+wait_for no_login_item
+xdotool mousemove 480 546 click 1
+wait_for registered
 # Settings -> record F7 -> review -> confirm. First launch must not register anything.
 [[ ! -e "$keys" ]]
 xdotool mousemove 712 314 click 1 sleep 0.25 \
@@ -87,8 +100,33 @@ wait_for test -s "$keys"
 grep -Fq '"F7"' "$keys"
 wine SnapPin.exe quit
 wait "$app"
-wine SnapPin.exe daemon &
-app=$!
+registered
+# Let Wine process the Run command during a simulated login. Launching
+# SnapPin ourselves here would not test the actual startup mechanism.
+running() { wine tasklist | grep -i '^SnapPin\.exe ' >/dev/null; }
+stopped() { ! running; }
+wineboot
+wait_for running
+sleep 0.5
+no_window '1440x900+0+0'
+wine SnapPin.exe hub
+wait_for window_at '1440x900+0+0'
+# Simulate an OS-disabled login item. Clicking the guidance does not delete
+# it. Only the separate remove button unlinks it, leaving OS approval alone.
+approval='HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+wine reg add "$approval" /v SnapPin /t REG_BINARY /d 030000000000000000000000 /f
+xdotool mousemove 930 257 click 1 sleep 0.25 mousemove 480 546 click 1 sleep 0.2
+registered
+xdotool mousemove 968 546 click 1
+wait_for no_login_item
+wine reg query "$approval" /v SnapPin | grep -F '030000000000000000000000' >/dev/null
+# A custom startup command added while the panel is open must survive.
+wine reg add "$run_key" /v SnapPin /t REG_SZ /d "custom command" /f
+xdotool mousemove 968 546 click 1 sleep 0.3
+login_item | grep -F 'custom command' >/dev/null
+wine reg delete "$run_key" /v SnapPin /f
+xdotool key Escape
+wait_for no_window '1440x900+0+0'
 # Giving another Windows application input focus ensures F7 is a global binding.
 wine notepad &
 wait_for xdotool search --onlyvisible --name 'Notepad' >/dev/null
@@ -134,6 +172,10 @@ wait_for saved_count 2
 files=("$saved"/*.png)
 magick compare -metric AE "山谷 光影.png" "${files[1]}" null: 2>difference.txt
 wine SnapPin.exe quit
-wait "$app"
+wait_for stopped
+no_login_item
+wineboot
+sleep 0.5
+stopped
 echo 'Windows desktop checks passed'
 LAB

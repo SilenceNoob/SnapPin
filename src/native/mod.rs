@@ -485,6 +485,17 @@ impl Host {
 impl ApplicationHandler<Signal> for Host {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some(first) = self.first.take() {
+            // winit dispatches the first Resumed during applicationDidFinishLaunching,
+            // while AppKit still has the login Apple event. Respect explicit commands.
+            #[cfg(target_os = "macos")]
+            let first = if first == Command::Hub
+                && std::env::args_os().len() == 1
+                && crate::autostart::launched_at_login()
+            {
+                Command::Daemon
+            } else {
+                first
+            };
             if let Err(e) = self.setup(el, first) {
                 self.error = Some(e);
                 el.exit();

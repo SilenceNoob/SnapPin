@@ -79,6 +79,7 @@ impl Settings {
 pub type Pixels = Arc<RgbaImage>;
 
 pub enum Work {
+    Autostart(crate::autostart::Task),
     Shortcuts(crate::shortcuts::Task),
     Open(PathBuf),
     Paste { text_only: bool },
@@ -89,6 +90,7 @@ pub enum Work {
 }
 
 pub enum Done {
+    Autostart(crate::autostart::Report),
     Shortcuts(Box<Result<crate::shortcuts::Report, String>>),
     Opened(Pixels),
     Text(String, bool),
